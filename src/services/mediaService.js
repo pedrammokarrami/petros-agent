@@ -81,9 +81,54 @@ function generateProceduralSVG(prompt, width, height) {
 }
 
 async function generateImage({ prompt, width = 512, height = 512 }) {
-  const HF_KEY = process.env.HF_API_KEY;
+  const HF_KEY    = process.env.HF_API_KEY;
+  const OR_KEY    = process.env.OPENROUTER_API_KEY;
 
-  // ── روش ۱: HuggingFace FLUX.1-schnell (بهترین کیفیت) ─────────────────
+  // ── روش ۱: OpenRouter Gemini Flash Image (سریع، ارزان، بدون نیاز به key جدید) ──
+  if (OR_KEY) {
+    try {
+      console.log('[IMG] OpenRouter gemini-2.5-flash-image...');
+      const res = await new Promise((resolve, reject) => {
+        const body = JSON.stringify({
+          model: 'google/gemini-2.5-flash-image',
+          messages: [{ role: 'user', content: `Generate a high quality image: ${prompt}` }]
+        });
+        const req = https.request({
+          hostname: 'openrouter.ai', path: '/api/v1/chat/completions', method: 'POST',
+          headers: { 'Authorization': `Bearer ${OR_KEY}`, 'Content-Type': 'application/json',
+                     'HTTP-Referer': 'http://localhost:3001', 'X-Title': 'Petros Agent' }
+        }, r => {
+          let d = ''; r.on('data', c => d += c);
+          r.on('end', () => {
+            try { resolve(JSON.parse(d)); }
+            catch { reject(new Error('JSON parse failed')); }
+          });
+        });
+        req.on('error', reject);
+        req.setTimeout(25000, () => { req.destroy(); reject(new Error('timeout')); });
+        req.write(body); req.end();
+      });
+
+      if (res.error) throw new Error(res.error.message || JSON.stringify(res.error));
+      const msg = res.choices?.[0]?.message;
+      const images = msg?.images;
+      if (!images?.length) throw new Error('no images in response');
+
+      const imgUrl = images[0]?.image_url?.url || '';
+      if (!imgUrl.startsWith('data:image')) throw new Error('unexpected image format');
+
+      const base64 = imgUrl.replace(/^data:image\/\w+;base64,/, '');
+      const ext = imgUrl.match(/data:image\/(\w+)/)?.[1] || 'png';
+      const filename = `img_${uuidv4()}.${ext}`;
+      fs.writeFileSync(path.join(MEDIA_DIR, filename), Buffer.from(base64, 'base64'));
+      console.log('[IMG] OpenRouter image OK');
+      return { type: 'image', url: `/media/${filename}`, prompt, model: 'gemini-2.5-flash-image', width, height, format: ext };
+    } catch (e) {
+      console.log('[IMG] OpenRouter failed:', e.message?.slice(0, 80));
+    }
+  }
+
+  // ── روش ۲: HuggingFace FLUX.1-schnell (بهترین کیفیت) ─────────────────
   if (HF_KEY) {
     try {
       console.log('[IMG] HuggingFace FLUX.1-schnell...');
@@ -264,7 +309,7 @@ function stableHordeGenerate(prompt, width = 512, height = 512) {
       const submitRes = await new Promise((res2, rej2) => {
         const req = https.request({
           hostname: 'stablehorde.net', path: '/api/v2/generate/async', method: 'POST',
-          headers: { 'Content-Type': 'application/json', apikey: '0000000000' }
+          headers: { 'Content-Type': 'application/json', apikey: process.env.HORDE_API_KEY || '0000000000' }
         }, r => { let d=''; r.on('data',c=>d+=c); r.on('end',()=>res2(JSON.parse(d))); });
         req.on('error', rej2);
         req.write(submitBody); req.end();
