@@ -80,58 +80,85 @@ function generateProceduralSVG(prompt, width, height) {
 </svg>`;
 }
 
-async function generateImage({ prompt, width = 512, height = 512, model = 'ai', enhance = true }) {
-  // اول با AI واقعی امتحان کن، اگر fail شد procedural fallback
-  let svgCode = null;
-  let usedModel = 'procedural-svg';
+async function generateImage({ prompt, width = 512, height = 512 }) {
+  const HF_KEY = process.env.HF_API_KEY;
 
-  try {
-    const { callWithFallback } = require('./agentService');
-    const aiPrompt = `Draw a detailed SVG illustration of: "${prompt}"
-Rules:
-- SVG size: ${width}x${height}
-- Include actual shapes representing the subject (animals, people, objects, landscapes)
-- Use fills, strokes, and basic shapes (circle, rect, path, polygon, ellipse)
-- Add a background matching the scene
-- Colors should be vibrant and appropriate
-- RETURN ONLY the raw SVG code starting with <svg and ending with </svg>. No markdown, no explanation.`;
-
-    const result = await callWithFallback([
-      { role: 'system', content: 'You are an expert SVG illustrator. You draw detailed, recognizable SVG images. Return ONLY valid SVG code, nothing else — no markdown, no backticks, no explanation.' },
-      { role: 'user', content: aiPrompt }
-    ], { maxTokens: 2048 });
-
-    let raw = result.text.trim();
-    // strip markdown code blocks if present
-    raw = raw.replace(/^```(?:svg|xml)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
-    const match = raw.match(/<svg[\s\S]*<\/svg>/i);
-    if (match) {
-      svgCode = match[0];
-      // ensure width/height attributes
-      if (!svgCode.match(/\bwidth=/)) {
-        svgCode = svgCode.replace('<svg', `<svg width="${width}" height="${height}"`);
-      }
-      usedModel = `ai-svg/${result.model.split('/').pop()}`;
+  // ── روش ۱: HuggingFace FLUX.1-schnell (بهترین کیفیت) ─────────────────
+  if (HF_KEY) {
+    try {
+      console.log('[IMG] HuggingFace FLUX.1-schnell...');
+      const buf = await hfInference(
+        'black-forest-labs/FLUX.1-schnell',
+        JSON.stringify({ inputs: prompt, parameters: { width, height, num_inference_steps: 4 } }),
+        HF_KEY
+      );
+      const filename = `img_${uuidv4()}.jpg`;
+      fs.writeFileSync(path.join(MEDIA_DIR, filename), buf);
+      return { type: 'image', url: `/media/${filename}`, prompt, model: 'FLUX.1-schnell', width, height, format: 'jpg' };
+    } catch (e) {
+      console.log('[IMG] HF FLUX failed:', e.message?.slice(0, 60));
     }
-  } catch (e) {
-    console.log('[IMG] AI failed, using procedural fallback:', e.message?.slice(0, 60));
+    try {
+      console.log('[IMG] HuggingFace SDXL fallback...');
+      const buf = await hfInference(
+        'stabilityai/stable-diffusion-xl-base-1.0',
+        JSON.stringify({ inputs: prompt }),
+        HF_KEY
+      );
+      const filename = `img_${uuidv4()}.jpg`;
+      fs.writeFileSync(path.join(MEDIA_DIR, filename), buf);
+      return { type: 'image', url: `/media/${filename}`, prompt, model: 'SDXL', width, height, format: 'jpg' };
+    } catch (e) {
+      console.log('[IMG] HF SDXL failed:', e.message?.slice(0, 60));
+    }
   }
 
-  // fallback اگر AI کار نکرد
-  if (!svgCode) svgCode = generateProceduralSVG(prompt, width, height);
+  // ── روش ۲: Stable Horde (رایگان، بدون API key) ───────────────────────
+  try {
+    console.log('[IMG] Stable Horde (free, no key)...');
+    const buf = await stableHordeGenerate(prompt, width, height);
+    const filename = `img_${uuidv4()}.jpg`;
+    fs.writeFileSync(path.join(MEDIA_DIR, filename), buf);
+    return { type: 'image', url: `/media/${filename}`, prompt, model: 'stable-horde/Deliberate', width, height, format: 'jpg' };
+  } catch (e) {
+    console.log('[IMG] Stable Horde failed:', e.message?.slice(0, 60));
+  }
 
+  // ── روش ۳: SVG از AI (fallback نهایی) ────────────────────────────────
+  try {
+    const { callWithFallback } = require('./agentService');
+    let engPrompt = prompt;
+    if (/[؀-ۿ]/.test(prompt)) {
+      try {
+        const tr = await callWithFallback([
+          { role: 'system', content: 'Translate Persian to English for image generation. Return ONLY English.' },
+          { role: 'user', content: prompt }
+        ], { maxTokens: 80 });
+        engPrompt = tr.text.trim();
+      } catch {}
+    }
+    const result = await callWithFallback([
+      { role: 'system', content: 'You are an SVG artist. Return ONLY valid SVG code. No markdown, no explanation.' },
+      { role: 'user', content: `Draw a detailed SVG (${width}x${height}) of: "${engPrompt}". Return only the <svg> element.` }
+    ], { maxTokens: 2048 });
+    let raw = result.text.trim().replace(/^```(?:svg|xml)?\s*/i,'').replace(/\s*```\s*$/,'').trim();
+    const m = raw.match(/<svg[\s\S]*<\/svg>/i);
+    if (m) {
+      let svg = m[0];
+      if (!svg.match(/\bwidth=/)) svg = svg.replace('<svg', `<svg width="${width}" height="${height}"`);
+      const filename = `img_${uuidv4()}.svg`;
+      fs.writeFileSync(path.join(MEDIA_DIR, filename), svg, 'utf8');
+      return { type: 'image', url: `/media/${filename}`, prompt, model: `ai-svg/${result.model.split('/').pop()}`, width, height, format: 'svg' };
+    }
+  } catch (e) {
+    console.log('[IMG] AI-SVG failed:', e.message?.slice(0, 60));
+  }
+
+  // ── روش ۴: procedural (آخرین راه) ───────────────────────────────────
+  const svg = generateProceduralSVG(prompt, width, height);
   const filename = `img_${uuidv4()}.svg`;
-  fs.writeFileSync(path.join(MEDIA_DIR, filename), svgCode, 'utf8');
-
-  return {
-    type:   'image',
-    url:    `/media/${filename}`,
-    prompt,
-    model:  usedModel,
-    width,
-    height,
-    format: 'svg'
-  };
+  fs.writeFileSync(path.join(MEDIA_DIR, filename), svg, 'utf8');
+  return { type: 'image', url: `/media/${filename}`, prompt, model: 'procedural-svg', width, height, format: 'svg' };
 }
 
 /* ─────────────────────────────────────────
@@ -214,6 +241,81 @@ async function generateVideo({ prompt, frames = 24, fps = 8 }) {
     prompt,
     model: 'huggingface/text-to-video'
   };
+}
+
+/* ─────────────────────────────────────────
+   STABLE HORDE — رایگان، بدون API key
+   poll تا تصویر آماده بشه (max 90s)
+───────────────────────────────────────── */
+function stableHordeGenerate(prompt, width = 512, height = 512) {
+  return new Promise(async (resolve, reject) => {
+    try {
+      // مطمئن بشیم width/height مضرب ۶۴ هستن
+      const w = Math.round(width / 64) * 64 || 512;
+      const h = Math.round(height / 64) * 64 || 512;
+
+      // ارسال درخواست
+      const submitBody = JSON.stringify({
+        prompt,
+        params: { width: w, height: h, steps: 20, cfg_scale: 7, n: 1, sampler_name: 'k_euler' },
+        models: ['Deliberate'],
+        r2: false,
+      });
+      const submitRes = await new Promise((res2, rej2) => {
+        const req = https.request({
+          hostname: 'stablehorde.net', path: '/api/v2/generate/async', method: 'POST',
+          headers: { 'Content-Type': 'application/json', apikey: '0000000000' }
+        }, r => { let d=''; r.on('data',c=>d+=c); r.on('end',()=>res2(JSON.parse(d))); });
+        req.on('error', rej2);
+        req.write(submitBody); req.end();
+      });
+
+      const jobId = submitRes.id;
+      if (!jobId) throw new Error('No job ID from Stable Horde: ' + JSON.stringify(submitRes));
+      console.log('[HORDE] job', jobId, 'submitted');
+
+      // poll با check endpoint (سبک), بعد status endpoint برای دریافت تصویر
+      // max 20 poll × 3s = 60s timeout
+      let attempts = 0;
+      const poll = setInterval(async () => {
+        attempts++;
+        if (attempts > 20) { clearInterval(poll); return reject(new Error('Stable Horde queue too long (>60s)')); }
+        try {
+          // check endpoint: {done, wait_time, queue_position, ...}
+          const check = await new Promise((rs, rj) => {
+            https.get(`https://stablehorde.net/api/v2/generate/check/${jobId}`, r => {
+              let d=''; r.on('data',c=>d+=c); r.on('end',()=>rs(JSON.parse(d)));
+            }).on('error', rj);
+          });
+          if (!check.done) {
+            const wait = check.wait_time ?? '?';
+            const pos  = check.queue_position ?? '?';
+            console.log(`[HORDE] waiting... ${wait}s queue#${pos}`);
+            return;
+          }
+          clearInterval(poll);
+          // status endpoint: {generations: [{img, ...}]}
+          const statusRes = await new Promise((rs, rj) => {
+            https.get(`https://stablehorde.net/api/v2/generate/status/${jobId}`, r => {
+              let d=''; r.on('data',c=>d+=c); r.on('end',()=>rs(JSON.parse(d)));
+            }).on('error', rj);
+          });
+          const gen = statusRes.generations?.[0];
+          if (!gen) return reject(new Error('No generation in response'));
+          const imgSrc = gen.img;
+          if (imgSrc.startsWith('http')) {
+            const imgBuf = await new Promise((rr, rx) => {
+              https.get(imgSrc, r => { const c=[]; r.on('data',x=>c.push(x)); r.on('end',()=>rr(Buffer.concat(c))); }).on('error',rx);
+            });
+            resolve(imgBuf);
+          } else {
+            resolve(Buffer.from(imgSrc, 'base64'));
+          }
+        } catch (err) { console.log('[HORDE] poll error:', err.message); }
+      }, 3000);
+
+    } catch (e) { reject(e); }
+  });
 }
 
 /* ─────────────────────────────────────────

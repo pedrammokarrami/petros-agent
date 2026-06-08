@@ -907,16 +907,23 @@ function showMediaResult(task, data, params) {
   let mediaHtml = '';
 
   if(data.type === 'image') {
+    const isRealImage = data.format === 'jpg' || data.format === 'png';
+    const qualityBadge = isRealImage
+      ? `<span style="background:#22c55e22;color:#22c55e;padding:2px 6px;border-radius:4px;font-size:.68rem;margin-right:6px">✓ FLUX AI</span>`
+      : `<span style="background:#f9731622;color:#f97316;padding:2px 6px;border-radius:4px;font-size:.68rem;margin-right:6px">SVG</span>`;
     mediaHtml = `
       <div style="padding:.75rem 1rem">
         <img src="${data.url}" alt="${data.prompt}"
-          style="max-width:100%;border-radius:8px;display:block;cursor:pointer"
+          style="max-width:100%;border-radius:8px;display:block;cursor:pointer;background:#111"
           onclick="window.open(this.src,'_blank')" />
-        <div style="margin-top:.5rem;font-size:.72rem;color:var(--t2)">
-          ${data.model} · ${data.width}×${data.height}px
+        <div style="margin-top:.5rem;font-size:.72rem;color:var(--t2);display:flex;align-items:center;flex-wrap:wrap;gap:4px">
+          ${qualityBadge}${data.model} · ${data.width}×${data.height}
           <a href="${data.url}" download style="margin-right:.5rem;color:var(--a2)">⬇ دانلود</a>
         </div>
-        ${data.originalPrompt !== data.prompt ? `<div style="font-size:.7rem;color:var(--t3);margin-top:3px">ترجمه: ${data.prompt}</div>` : ''}
+        ${data.note ? `<div style="margin-top:.4rem;font-size:.72rem;color:var(--yellow);background:#f59e0b11;padding:6px 8px;border-radius:6px;border:1px solid #f59e0b33">
+          ⚠️ ${data.note}<br>
+          <span style="color:var(--t2)">برای تصویر واقعی: <a href="https://huggingface.co/settings/tokens" target="_blank" style="color:var(--a2)">huggingface.co</a> ← یه token رایگان بگیر ← در فایل <code>.env</code> بنویس: <code>HF_API_KEY=hf_xxxx</code></span>
+        </div>` : ''}
       </div>`;
 
   } else if(data.type === 'audio') {
