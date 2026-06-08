@@ -441,6 +441,29 @@ const CATEGORIES = [
       { id:'critic',        name:'Critic Agent',           icon:'🔍', color:'#22c55e', type:'advanced', desc:'بررسی و بهبود خروجی ایجنت‌های دیگر', caps:['نقد خروجی','بهبود کیفیت','تشخیص خطا','امتیازدهی'] },
     ]
   },
+  {
+    cat:'تولید تصویر', icon:'🎨',
+    agents:[
+      { id:'img_flux',    name:'Image Generator (Flux)', icon:'🖼️', color:'#f97316', type:'image_gen', desc:'تولید تصویر با Flux — رایگان بدون API key', caps:['ساخت تصویر','طراحی لوگو','بنر','آواتار','تصویر محصول'] },
+      { id:'img_logo',    name:'Logo Designer',          icon:'✏️', color:'#6c63ff', type:'image_gen', desc:'طراحی لوگو و هویت بصری برند',             caps:['لوگو','آیکون','هویت برند'] },
+      { id:'img_social',  name:'Social Media Visual',    icon:'📸', color:'#22c55e', type:'image_gen', desc:'تصاویر بهینه برای شبکه‌های اجتماعی',       caps:['بنر اینستاگرام','پست','استوری','کاور'] },
+    ]
+  },
+  {
+    cat:'صدا و گفتار', icon:'🎙️',
+    agents:[
+      { id:'tts_fa',      name:'فارسی TTS',              icon:'🔊', color:'#22c55e', type:'audio_gen', desc:'تبدیل متن فارسی به صدا — Microsoft Edge TTS', caps:['متن به صدا','تیزر تبلیغاتی','پادکست'] },
+      { id:'tts_en',      name:'English TTS',            icon:'🎙️', color:'#38bdf8', type:'audio_gen', desc:'English text to speech — natural voice',      caps:['Text to Speech','Advertisement','Podcast'] },
+      { id:'tts_ad',      name:'Voice Ad Maker',         icon:'📢', color:'#f97316', type:'audio_gen', desc:'ساخت صدای تبلیغاتی حرفه‌ای',                caps:['تیزر صوتی','آگهی رادیویی','صدای برند'] },
+    ]
+  },
+  {
+    cat:'ساخت ویدیو', icon:'🎬',
+    agents:[
+      { id:'vid_ai',      name:'AI Video Generator',     icon:'🎬', color:'#ef4444', type:'video_gen', desc:'ساخت ویدیو از متن — storyboard هوشمند',    caps:['ساخت ویدیو','کلیپ محصول','استوری','ریلز'] },
+      { id:'vid_product', name:'Product Video',          icon:'📹', color:'#f59e0b', type:'video_gen', desc:'کلیپ معرفی محصول با AI',                    caps:['ویدیو محصول','کاتالوگ','رسانه'] },
+    ]
+  },
 ];
 
 /* task configs per agent type */
@@ -523,6 +546,42 @@ const TASK_MAP = {
                {name:'critique',  label:'نقد و بررسی',   icon:'🔍',color:'#a78bfa',desc:'بررسی انتقادی', params:[{key:'content',label:'محتوا',type:'text',ph:''}]},
                {name:'plan',      label:'برنامه‌ریزی',   icon:'🗺️',color:'#22c55e',desc:'برنامه گام‌به‌گام',params:[{key:'goal',label:'هدف نهایی',type:'text',ph:''}]},
               ],
+
+  // ── Media agents ──
+  image_gen:  [
+    {name:'img_generate', label:'ساخت تصویر',      icon:'🎨',color:'#f97316',desc:'تولید تصویر از توضیح',media:'image',
+     params:[{key:'prompt',label:'توضیح تصویر',type:'text',ph:'مثال: غروب آفتاب روی دریا'},{key:'style',label:'سبک (اختیاری)',type:'text',ph:'مثال: oil painting / anime / realistic'},{key:'size',label:'اندازه',type:'text',ph:'square / portrait / landscape'}]},
+    {name:'img_logo',     label:'طراحی لوگو',       icon:'✏️',color:'#6c63ff',desc:'ساخت لوگو برای برند',media:'image',
+     params:[{key:'prompt',label:'توضیح لوگو',type:'text',ph:'مثال: لوگوی رستوران با تم سنتی ایرانی'},{key:'style',label:'سبک',type:'text',ph:'minimalist / flat / 3d'}]},
+    {name:'img_banner',   label:'بنر تبلیغاتی',     icon:'🖼️',color:'#22c55e',desc:'بنر برای شبکه اجتماعی',media:'image',
+     params:[{key:'prompt',label:'موضوع بنر',type:'text',ph:'مثال: تخفیف ۵۰٪ فروشگاه لباس'},{key:'style',label:'سبک',type:'text',ph:'modern / vintage / bold'}]},
+    {name:'img_avatar',   label:'آواتار / پروفایل',  icon:'👤',color:'#a78bfa',desc:'تصویر پروفایل',media:'image',
+     params:[{key:'prompt',label:'توضیف',type:'text',ph:'مثال: مرد حرفه‌ای با کت و کراوات'},{key:'style',label:'سبک',type:'text',ph:'portrait / cartoon / sketch'}]},
+    {name:'img_product',  label:'تصویر محصول',      icon:'📦',color:'#38bdf8',desc:'عکاسی محصول با AI',media:'image',
+     params:[{key:'prompt',label:'محصول',type:'text',ph:'مثال: ساعت مچی لوکس روی میز چوبی'},{key:'style',label:'سبک',type:'text',ph:'studio / lifestyle / minimal'}]},
+    {name:'img_scene',    label:'صحنه / پس‌زمینه',  icon:'🌅',color:'#f59e0b',desc:'تصویر پس‌زمینه',media:'image',
+     params:[{key:'prompt',label:'صحنه',type:'text',ph:'مثال: جنگل در مه صبحگاهی'},{key:'style',label:'سبک',type:'text',ph:''}]},
+  ],
+
+  audio_gen:  [
+    {name:'tts_fa',       label:'متن به صدا (فارسی)',icon:'🔊',color:'#22c55e',desc:'خواندن متن فارسی',media:'audio',
+     params:[{key:'text',label:'متن',type:'text',ph:'متنی که باید خوانده شود...'},{key:'voice',label:'صدا',type:'text',ph:'fa_female / fa_male'}]},
+    {name:'tts_en',       label:'متن به صدا (انگلیسی)',icon:'🎙️',color:'#38bdf8',desc:'English TTS',media:'audio',
+     params:[{key:'text',label:'Text',type:'text',ph:'Text to be read aloud...'},{key:'voice',label:'Voice',type:'text',ph:'en_female / en_male / en_news'}]},
+    {name:'tts_ad',       label:'تیزر تبلیغاتی',     icon:'📢',color:'#f97316',desc:'صدای تبلیغ',media:'audio',
+     params:[{key:'text',label:'متن تبلیغ',type:'text',ph:'مثال: با ما بهترین تجربه خرید را داشته باشید!'},{key:'voice',label:'صدا',type:'text',ph:'fa_female / fa_male'}]},
+    {name:'tts_podcast',  label:'پادکست',             icon:'🎧',color:'#a78bfa',desc:'تولید صدای پادکست',media:'audio',
+     params:[{key:'text',label:'متن پادکست',type:'text',ph:'متن کامل قسمت...'},{key:'voice',label:'صدا',type:'text',ph:'fa_male / fa_female'}]},
+  ],
+
+  video_gen:  [
+    {name:'vid_scene',    label:'ساخت ویدیو',        icon:'🎬',color:'#ef4444',desc:'ویدیو از توضیح متنی',media:'video',
+     params:[{key:'prompt',label:'توضیف صحنه',type:'text',ph:'مثال: امواج دریا در غروب آفتاب'}]},
+    {name:'vid_product',  label:'ویدیو محصول',        icon:'📹',color:'#f59e0b',desc:'کلیپ معرفی محصول',media:'video',
+     params:[{key:'prompt',label:'محصول',type:'text',ph:'مثال: گوشی هوشمند روی میز با نور آبی'}]},
+    {name:'vid_story',    label:'استوری / ریلز',      icon:'📱',color:'#a78bfa',desc:'محتوای کوتاه',media:'video',
+     params:[{key:'prompt',label:'موضوع',type:'text',ph:'مثال: کافه با نور گرم و قهوه داغ'}]},
+  ],
 };
 
 /* ═══════════════════════════════════════
@@ -772,22 +831,65 @@ function submitTask(){
 async function runTask(task,params){
   dbgStart(`اجرای وظیفه: ${task.label}`);
   dbg(`agent_id: ${currentAgent.id.slice(0,16)}...`);
-  dbg(`task: ${task.name} | params: ${JSON.stringify(params).slice(0,80)}`);
+  dbg(`task: ${task.name} | media: ${task.media||'text'} | params: ${JSON.stringify(params).slice(0,80)}`);
 
   const card=document.getElementById(`tc-${task.name}`);
   if(card) card.classList.add('run');
   document.getElementById(`res-${task.name}`)?.remove();
 
   try {
-    dbg('① ارسال درخواست به سرور (POST /api/agents/:id/task)','phase');
-    const d=await postJ(`/api/agents/${currentAgent.id}/task`,{
-      taskName:task.name, taskLabel:task.label, params,
-      sessionId:`${currentAgent.id}-${task.name}`
-    });
-    dbg(`② سرور جواب داد — model: ${(d.model||'').split('/').pop().replace(':free','')}`, 'model');
-    dbg(`③ طول پاسخ: ${(d.result||'').length} کاراکتر`);
-    dbgEnd(`${task.label}`, true);
-    showResult(task,d.result,d.model,params);
+    // ── media tasks: مستقیم به /api/media بره
+    if(task.media === 'image') {
+      dbg('① ارسال به /api/media/image (Pollinations.ai)','phase');
+      const sizeMap = {'square':'768x768','portrait':'576x1024','landscape':'1024x576'};
+      const sizeStr = sizeMap[params['اندازه']] || '768x768';
+      const [w,h] = sizeStr.split('x').map(Number);
+      const d = await postJ('/api/media/image',{
+        prompt: params['توضیح تصویر']||params['توضیح لوگو']||params['موضوع بنر']||params['توضیف']||params['محصول']||params['صحنه']||'abstract art',
+        style:  params['سبک (اختیاری)']||params['سبک']||'',
+        width:w, height:h, language:'fa'
+      });
+      dbg(`② تصویر دریافت شد — ${d.url}`,'ok');
+      dbgEnd(task.label, true);
+      showMediaResult(task, d, params);
+
+    } else if(task.media === 'audio') {
+      dbg('① ارسال به /api/media/audio (Microsoft Edge TTS)','phase');
+      const voiceInput = params['صدا']||params['Voice']||'';
+      const voiceMap = {'فارسی زن':'fa_female','فارسی مرد':'fa_male','انگلیسی زن':'en_female','انگلیسی مرد':'en_male'};
+      const voice = voiceMap[voiceInput] || voiceInput || (task.name==='tts_en'?'en_female':'fa_female');
+      const d = await postJ('/api/media/audio',{
+        text:  params['متن']||params['Text']||params['متن تبلیغ']||params['متن پادکست']||'سلام',
+        voice
+      });
+      dbg(`② صدا ساخته شد — ${d.url}`,'ok');
+      dbgEnd(task.label, true);
+      showMediaResult(task, d, params);
+
+    } else if(task.media === 'video') {
+      dbg('① ارسال به /api/media/video','phase');
+      dbg('⏳ ساخت ویدیو چند ثانیه طول می‌کشد...','warn');
+      const d = await postJ('/api/media/video',{
+        prompt: params['توضیف صحنه']||params['محصول']||params['موضوع']||'beautiful scenery',
+        language:'fa'
+      });
+      dbg(`② ویدیو آماده شد — نوع: ${d.type}`,'ok');
+      dbgEnd(task.label, true);
+      showMediaResult(task, d, params);
+
+    } else {
+      // ── text tasks معمولی
+      dbg('① ارسال درخواست به سرور (POST /api/agents/:id/task)','phase');
+      const d=await postJ(`/api/agents/${currentAgent.id}/task`,{
+        taskName:task.name, taskLabel:task.label, params,
+        sessionId:`${currentAgent.id}-${task.name}`
+      });
+      dbg(`② سرور جواب داد — model: ${(d.model||'').split('/').pop().replace(':free','')}`, 'model');
+      dbg(`③ طول پاسخ: ${(d.result||'').length} کاراکتر`);
+      dbgEnd(`${task.label}`, true);
+      showResult(task,d.result,d.model,params);
+    }
+
   } catch(e){
     dbg(`✗ خطا: ${e.message}`,'err');
     dbgEnd(`${task.label}`, false);
@@ -795,6 +897,79 @@ async function runTask(task,params){
   } finally {
     if(card) card.classList.remove('run');
   }
+}
+
+function showMediaResult(task, data, params) {
+  const area = document.getElementById('result-area');
+  const panel = document.createElement('div');
+  panel.className = 'result-panel'; panel.id = `res-${task.name}`;
+
+  let mediaHtml = '';
+
+  if(data.type === 'image') {
+    mediaHtml = `
+      <div style="padding:.75rem 1rem">
+        <img src="${data.url}" alt="${data.prompt}"
+          style="max-width:100%;border-radius:8px;display:block;cursor:pointer"
+          onclick="window.open(this.src,'_blank')" />
+        <div style="margin-top:.5rem;font-size:.72rem;color:var(--t2)">
+          ${data.model} · ${data.width}×${data.height}px
+          <a href="${data.url}" download style="margin-right:.5rem;color:var(--a2)">⬇ دانلود</a>
+        </div>
+        ${data.originalPrompt !== data.prompt ? `<div style="font-size:.7rem;color:var(--t3);margin-top:3px">ترجمه: ${data.prompt}</div>` : ''}
+      </div>`;
+
+  } else if(data.type === 'audio') {
+    mediaHtml = `
+      <div style="padding:.75rem 1rem">
+        <audio controls style="width:100%;margin-bottom:.5rem">
+          <source src="${data.url}" type="audio/mp3">
+        </audio>
+        <div style="font-size:.72rem;color:var(--t2)">
+          ${data.voice} · ${data.model}
+          <a href="${data.url}" download style="margin-right:.5rem;color:var(--a2)">⬇ دانلود MP3</a>
+        </div>
+        <div style="font-size:.78rem;color:var(--t2);margin-top:.4rem;font-style:italic">"${data.text}..."</div>
+      </div>`;
+
+  } else if(data.type === 'video') {
+    mediaHtml = `
+      <div style="padding:.75rem 1rem">
+        <video controls style="width:100%;border-radius:8px;background:#000">
+          <source src="${data.url}" type="video/mp4">
+        </video>
+        <div style="font-size:.72rem;color:var(--t2);margin-top:.5rem">
+          ${data.model}
+          <a href="${data.url}" download style="margin-right:.5rem;color:var(--a2)">⬇ دانلود</a>
+        </div>
+      </div>`;
+
+  } else if(data.type === 'video_frames') {
+    // storyboard fallback
+    mediaHtml = `
+      <div style="padding:.75rem 1rem">
+        <div style="font-size:.75rem;color:var(--yellow);margin-bottom:.5rem">⚠️ ${data.note}</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem">
+          ${data.frames.map((f,i)=>`
+            <div>
+              <img src="${f}" style="width:100%;border-radius:6px;display:block" />
+              <div style="font-size:.65rem;color:var(--t3);text-align:center;margin-top:2px">صحنه ${i+1}</div>
+            </div>`).join('')}
+        </div>
+      </div>`;
+  }
+
+  panel.innerHTML = `
+    <div class="rp-head">
+      <span class="rp-ico">${task.icon||'🎬'}</span>
+      <span class="rp-ttl">${task.label}</span>
+      <span class="rp-mdl">${data.model||''}</span>
+      <button class="rp-x" onclick="this.closest('.result-panel').remove()">✕</button>
+    </div>
+    ${mediaHtml}`;
+
+  area.prepend(panel);
+  panel.scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 
 function showResult(task,text,model,params){

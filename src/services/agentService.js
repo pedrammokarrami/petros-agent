@@ -12,11 +12,20 @@ const client = new OpenAI({
 
 const FREE_MODELS = [
   'meta-llama/llama-3.3-70b-instruct:free',
-  'google/gemma-4-31b-it:free',
-  'qwen/qwen3-next-80b-a3b-instruct:free',
   'openai/gpt-oss-120b:free',
+  'openai/gpt-oss-20b:free',
+  'qwen/qwen3-next-80b-a3b-instruct:free',
+  'qwen/qwen3-coder:free',
+  'nvidia/nemotron-3-ultra-550b-a55b:free',
+  'nvidia/nemotron-3-nano-30b-a3b:free',
+  'nvidia/nemotron-nano-9b-v2:free',
+  'google/gemma-4-26b-a4b-it:free',
+  'google/gemma-4-31b-it:free',
   'moonshotai/kimi-k2.6:free',
-  'nvidia/nemotron-3-super-120b-a12b:free'
+  'nousresearch/hermes-3-llama-3.1-405b:free',
+  'z-ai/glm-4.5-air:free',
+  'liquid/lfm-2.5-1.2b-instruct:free',
+  'meta-llama/llama-3.2-3b-instruct:free',
 ];
 
 /**
@@ -35,12 +44,11 @@ async function raceModels(messages) {
         if (settled) return;
         try {
           console.log(`[AI] → ${model.split('/').pop().replace(':free','')}`);
-          const res = await client.chat.completions.create({
-            model,
-            messages,
-            max_tokens: 1024,
-            temperature: 0.7
-          });
+          const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 25000));
+          const res = await Promise.race([
+            client.chat.completions.create({ model, messages, max_tokens: 1024, temperature: 0.7 }),
+            timeout
+          ]);
           const text = res.choices?.[0]?.message?.content;
           if (!text) throw new Error('empty response');
           if (settled) return;
@@ -54,7 +62,7 @@ async function raceModels(messages) {
             reject(new Error('همه مدل‌ها در دسترس نیستند. چند ثانیه صبر کنید.'));
           }
         }
-      }, i * 2000); // stagger: 0s, 2s, 4s, 6s, 8s, 10s
+      }, i * 1000); // stagger: 0s, 1s, 2s, 3s... (faster fallback)
     });
   });
 }
@@ -105,4 +113,4 @@ async function chat(agentId, sessionId, userMessage) {
   return { message: text, sessionId, agentId, model };
 }
 
-module.exports = { chat, buildSystemPrompt, FREE_MODELS };
+module.exports = { chat, buildSystemPrompt, FREE_MODELS, callWithFallback: raceModels };

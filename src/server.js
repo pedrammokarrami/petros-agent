@@ -4,6 +4,7 @@ const cors = require('cors');
 const path = require('path');
 
 const agentRoutes = require('./routes/agentRoutes');
+const mediaRoutes = require('./routes/mediaRoutes');
 const { FREE_MODELS } = require('./services/agentService');
 
 const app = express();
@@ -15,6 +16,7 @@ app.use(express.static(path.join(__dirname, '../public')));
 
 // API Routes
 app.use('/api/agents', agentRoutes);
+app.use('/api/media',  mediaRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {
