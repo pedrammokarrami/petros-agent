@@ -840,18 +840,30 @@ async function runTask(task,params){
   try {
     // ── media tasks: مستقیم به /api/media بره
     if(task.media === 'image') {
-      dbg('① ارسال به /api/media/image (Pollinations.ai)','phase');
-      const sizeMap = {'square':'768x768','portrait':'576x1024','landscape':'1024x576'};
-      const sizeStr = sizeMap[params['اندازه']] || '768x768';
+      dbg('① ارسال درخواست تصویر به سرور...','phase');
+      dbg('⏳ در صف Stable Horde — ممکنه ۱-۳ دقیقه طول بکشه','warn');
+      const sizeMap = {'square':'512x512','portrait':'512x768','landscape':'768x512'};
+      const sizeStr = sizeMap[params['اندازه']] || '512x512';
       const [w,h] = sizeStr.split('x').map(Number);
-      const d = await postJ('/api/media/image',{
-        prompt: params['توضیح تصویر']||params['توضیح لوگو']||params['موضوع بنر']||params['توضیف']||params['محصول']||params['صحنه']||'abstract art',
-        style:  params['سبک (اختیاری)']||params['سبک']||'',
-        width:w, height:h, language:'fa'
-      });
-      dbg(`② تصویر دریافت شد — ${d.url}`,'ok');
-      dbgEnd(task.label, true);
-      showMediaResult(task, d, params);
+      // نشون دادن شمارنده زنده
+      const statusEl = document.createElement('div');
+      statusEl.id = 'img-queue-status';
+      statusEl.style.cssText = 'padding:8px 12px;background:var(--s2);border-radius:8px;font-size:.8rem;color:var(--t2);margin-top:8px';
+      statusEl.textContent = '⏳ در حال پردازش...';
+      document.getElementById('result-area').prepend(statusEl);
+      let secs = 0;
+      const timer = setInterval(()=>{ secs++; statusEl.textContent = `⏳ در صف Stable Horde — ${secs}s گذشت...`; }, 1000);
+      try {
+        const d = await postJLong('/api/media/image',{
+          prompt: params['توضیح تصویر']||params['توضیح لوگو']||params['موضوع بنر']||params['توضیف']||params['محصول']||params['صحنه']||'abstract art',
+          style:  params['سبک (اختیاری)']||params['سبک']||'',
+          width:w, height:h
+        }, 200000);
+        clearInterval(timer); statusEl.remove();
+        dbg(`② تصویر دریافت شد (${secs}s) — model: ${d.model}`,'ok');
+        dbgEnd(task.label, true);
+        showMediaResult(task, d, params);
+      } catch(e) { clearInterval(timer); statusEl.remove(); throw e; }
 
     } else if(task.media === 'audio') {
       dbg('① ارسال به /api/media/audio (Microsoft Edge TTS)','phase');
@@ -1016,15 +1028,22 @@ async function getJ(u){
   if(!r.ok){const t=await r.text();dbg(`HTTP ${r.status} — ${u}`,'err');throw new Error(t);}
   return r.json();
 }
-async function postJ(u,b){
+async function postJ(u,b){ return postJLong(u,b,30000); }
+
+async function postJLong(u,b,timeoutMs=30000){
   dbg(`fetch POST ${u}`);
   let r, d;
+  const ctrl = new AbortController();
+  const tid = setTimeout(()=>ctrl.abort(), timeoutMs);
   try {
-    r = await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+    r = await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b),signal:ctrl.signal});
   } catch(netErr){
+    clearTimeout(tid);
+    if(netErr.name==='AbortError') { dbg('درخواست timeout شد','err'); throw new Error('زمان انتظار به پایان رسید'); }
     dbg(`شبکه قطع است: ${netErr.message}`,'err');
     throw netErr;
   }
+  clearTimeout(tid);
   dbg(`HTTP ${r.status} ← سرور جواب داد`);
   try { d = await r.json(); } catch(je){ dbg('JSON parse error','err'); throw new Error('پاسخ نامعتبر از سرور'); }
   if(!r.ok || (!d.success && d.result===undefined)){

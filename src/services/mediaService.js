@@ -275,11 +275,11 @@ function stableHordeGenerate(prompt, width = 512, height = 512) {
       console.log('[HORDE] job', jobId, 'submitted');
 
       // poll با check endpoint (سبک), بعد status endpoint برای دریافت تصویر
-      // max 20 poll × 3s = 60s timeout
+      // max 60 poll × 3s = 180s (3 min) timeout
       let attempts = 0;
       const poll = setInterval(async () => {
         attempts++;
-        if (attempts > 20) { clearInterval(poll); return reject(new Error('Stable Horde queue too long (>60s)')); }
+        if (attempts > 60) { clearInterval(poll); return reject(new Error('Stable Horde queue too long (>3min)')); }
         try {
           // check endpoint: {done, wait_time, queue_position, ...}
           const check = await new Promise((rs, rj) => {
