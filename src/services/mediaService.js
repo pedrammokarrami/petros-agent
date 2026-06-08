@@ -80,18 +80,54 @@ function generateProceduralSVG(prompt, width, height) {
 </svg>`;
 }
 
-async function generateImage({ prompt, width = 768, height = 768, model = 'procedural', enhance = true }) {
-  const svgCode = generateProceduralSVG(prompt, width, height);
+async function generateImage({ prompt, width = 512, height = 512, model = 'ai', enhance = true }) {
+  // اول با AI واقعی امتحان کن، اگر fail شد procedural fallback
+  let svgCode = null;
+  let usedModel = 'procedural-svg';
+
+  try {
+    const { callWithFallback } = require('./agentService');
+    const aiPrompt = `Draw a detailed SVG illustration of: "${prompt}"
+Rules:
+- SVG size: ${width}x${height}
+- Include actual shapes representing the subject (animals, people, objects, landscapes)
+- Use fills, strokes, and basic shapes (circle, rect, path, polygon, ellipse)
+- Add a background matching the scene
+- Colors should be vibrant and appropriate
+- RETURN ONLY the raw SVG code starting with <svg and ending with </svg>. No markdown, no explanation.`;
+
+    const result = await callWithFallback([
+      { role: 'system', content: 'You are an expert SVG illustrator. You draw detailed, recognizable SVG images. Return ONLY valid SVG code, nothing else — no markdown, no backticks, no explanation.' },
+      { role: 'user', content: aiPrompt }
+    ], { maxTokens: 2048 });
+
+    let raw = result.text.trim();
+    // strip markdown code blocks if present
+    raw = raw.replace(/^```(?:svg|xml)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
+    const match = raw.match(/<svg[\s\S]*<\/svg>/i);
+    if (match) {
+      svgCode = match[0];
+      // ensure width/height attributes
+      if (!svgCode.match(/\bwidth=/)) {
+        svgCode = svgCode.replace('<svg', `<svg width="${width}" height="${height}"`);
+      }
+      usedModel = `ai-svg/${result.model.split('/').pop()}`;
+    }
+  } catch (e) {
+    console.log('[IMG] AI failed, using procedural fallback:', e.message?.slice(0, 60));
+  }
+
+  // fallback اگر AI کار نکرد
+  if (!svgCode) svgCode = generateProceduralSVG(prompt, width, height);
 
   const filename = `img_${uuidv4()}.svg`;
-  const filepath = path.join(MEDIA_DIR, filename);
-  fs.writeFileSync(filepath, svgCode, 'utf8');
+  fs.writeFileSync(path.join(MEDIA_DIR, filename), svgCode, 'utf8');
 
   return {
     type:   'image',
     url:    `/media/${filename}`,
     prompt,
-    model:  'procedural-svg',
+    model:  usedModel,
     width,
     height,
     format: 'svg'

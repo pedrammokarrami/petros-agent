@@ -7,24 +7,13 @@ const router = express.Router();
 // POST /api/media/image
 router.post('/image', async (req, res) => {
   try {
-    const { prompt, width, height, model, enhance, style, language = 'en' } = req.body;
+    const { prompt, width, height, model, enhance, style } = req.body;
     if (!prompt) return res.status(400).json({ error: 'prompt is required' });
 
-    // اگر prompt فارسی است، اول با AI به انگلیسی ترجمه کن (Pollinations انگلیسی بهتر کار می‌کند)
-    let finalPrompt = prompt;
-    if (language === 'fa' || /[؀-ۿ]/.test(prompt)) {
-      try {
-        const translated = await callWithFallback([
-          { role: 'system', content: 'Translate the following Persian image description to a detailed English prompt for image generation. Return ONLY the English prompt, nothing else.' },
-          { role: 'user', content: prompt }
-        ]);
-        finalPrompt = translated.text.trim();
-      } catch { finalPrompt = prompt; }
-    }
+    // AI مستقیماً فارسی و انگلیسی را می‌فهمد — نیازی به ترجمه نیست
+    const finalPrompt = style ? `${prompt}, ${style}` : prompt;
 
-    if (style) finalPrompt = `${finalPrompt}, ${style}`;
-
-    const result = await generateImage({ prompt: finalPrompt, width, height, model: model||'turbo', enhance });
+    const result = await generateImage({ prompt: finalPrompt, width, height, model: model || 'ai', enhance });
     res.json({ success: true, ...result, originalPrompt: prompt });
   } catch (err) {
     res.status(500).json({ error: err.message });

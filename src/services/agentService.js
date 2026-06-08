@@ -33,7 +33,7 @@ const FREE_MODELS = [
  * Staggered start: model[0] starts immediately, model[1] after 2s, etc.
  * This avoids hammering all models at once while still ensuring fast fallback.
  */
-async function raceModels(messages) {
+async function raceModels(messages, { maxTokens = 1024 } = {}) {
   return new Promise((resolve, reject) => {
     let settled = false;
     let errors = 0;
@@ -46,7 +46,7 @@ async function raceModels(messages) {
           console.log(`[AI] → ${model.split('/').pop().replace(':free','')}`);
           const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 25000));
           const res = await Promise.race([
-            client.chat.completions.create({ model, messages, max_tokens: 1024, temperature: 0.7 }),
+            client.chat.completions.create({ model, messages, max_tokens: maxTokens, temperature: 0.7 }),
             timeout
           ]);
           const text = res.choices?.[0]?.message?.content;
@@ -113,4 +113,4 @@ async function chat(agentId, sessionId, userMessage) {
   return { message: text, sessionId, agentId, model };
 }
 
-module.exports = { chat, buildSystemPrompt, FREE_MODELS, callWithFallback: raceModels };
+module.exports = { chat, buildSystemPrompt, FREE_MODELS, callWithFallback: raceModels, raceModels };
