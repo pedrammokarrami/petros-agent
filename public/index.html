@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Petros Agent Service</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:#0d0d12; --surface:#15151e; --s2:#1c1c28; --s3:#222233;
+      --border:#2a2a3d; --accent:#7c6ff7; --a2:#a78bfa;
+      --green:#22c55e; --red:#ef4444; --yellow:#f59e0b; --blue:#38bdf8;
+      --text:#e2e8f0; --t2:#8892a4; --t3:#4a5568;
+      --r:12px; --rs:7px;
+    }
+    body { font-family:'Segoe UI',Tahoma,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; display:flex; flex-direction:column; padding-bottom:32px; }
+
+    /* ── Header ── */
+    header { background:var(--surface); border-bottom:1px solid var(--border); padding:0 1.5rem; height:54px; display:flex; align-items:center; gap:.8rem; position:sticky; top:0; z-index:300; }
+    .logo { font-size:1.15rem; font-weight:700; background:linear-gradient(135deg,var(--accent),var(--a2)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+    .badge { background:var(--accent); color:#fff; font-size:.6rem; padding:2px 7px; border-radius:99px; font-weight:700; }
+    #hw { margin-right:auto; display:flex; align-items:center; gap:6px; font-size:.75rem; color:var(--t2); }
+    .dot { width:7px; height:7px; border-radius:50%; background:var(--t3); }
+    .dot.on  { background:var(--green); box-shadow:0 0 6px var(--green); }
+    .dot.off { background:var(--red);   box-shadow:0 0 6px var(--red);   }
+
+    /* ── Layout ── */
+    .app { display:grid; grid-template-columns:360px 1fr; flex:1; height:calc(100vh - 54px); }
+
+    /* ── Sidebar ── */
+    .sidebar { background:var(--surface); border-left:1px solid var(--border); display:flex; flex-direction:column; overflow:hidden; }
+    .stabs { display:flex; border-bottom:1px solid var(--border); flex-shrink:0; }
+    .stab { flex:1; padding:.6rem .4rem; background:none; border:none; color:var(--t2); cursor:pointer; font-size:.78rem; border-bottom:2px solid transparent; transition:.2s; font-family:inherit; }
+    .stab.active { color:var(--a2); border-bottom-color:var(--a2); background:var(--s2); }
+    .spane { display:none; flex:1; overflow-y:auto; flex-direction:column; }
+    .spane.active { display:flex; }
+
+    /* ── Template picker ── */
+    .tpl-search { padding:.75rem; position:sticky; top:0; background:var(--surface); z-index:10; border-bottom:1px solid var(--border); }
+    .tpl-search input { width:100%; background:var(--s2); border:1px solid var(--border); color:var(--text); padding:.4rem .7rem; border-radius:var(--rs); font-size:.8rem; font-family:inherit; }
+    .tpl-search input:focus { outline:none; border-color:var(--accent); }
+
+    .cat-block { padding:.6rem .75rem .4rem; }
+    .cat-title { font-size:.65rem; text-transform:uppercase; letter-spacing:.08em; color:var(--t3); margin-bottom:.45rem; display:flex; align-items:center; gap:.4rem; }
+    .cat-title::after { content:''; flex:1; height:1px; background:var(--border); }
+    .tpl-grid { display:grid; grid-template-columns:1fr 1fr; gap:.4rem; }
+    .tpl-card {
+      background:var(--s2); border:1px solid var(--border); border-radius:var(--rs);
+      padding:.55rem .6rem; cursor:pointer; transition:all .18s;
+      display:flex; align-items:center; gap:.5rem;
+    }
+    .tpl-card:hover { border-color:var(--accent); background:#1e1e2e; transform:translateY(-1px); }
+    .tpl-card.sel  { border-color:var(--a2); background:#1c1938; }
+    .tpl-icon { font-size:1.2rem; flex-shrink:0; }
+    .tpl-info { min-width:0; }
+    .tpl-name { font-size:.75rem; font-weight:600; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .tpl-sub  { font-size:.64rem; color:var(--t2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+    /* ── Create Form ── */
+    .form-wrap { padding:.85rem; display:flex; flex-direction:column; gap:.6rem; flex-shrink:0; border-top:1px solid var(--border); background:var(--surface); }
+    .form-title { font-size:.78rem; font-weight:700; color:var(--a2); display:flex; align-items:center; gap:.4rem; }
+    .fg { display:flex; flex-direction:column; gap:3px; }
+    label { font-size:.7rem; color:var(--t2); font-weight:500; }
+    input[type=text],input[type=number],textarea,select {
+      background:var(--s2); border:1px solid var(--border); color:var(--text);
+      padding:.42rem .65rem; border-radius:var(--rs); font-size:.8rem;
+      font-family:inherit; transition:border-color .2s; direction:rtl; width:100%;
+    }
+    input:focus,textarea:focus,select:focus { outline:none; border-color:var(--accent); }
+    textarea { resize:vertical; min-height:52px; }
+    .row2 { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; }
+
+    .btn { padding:.5rem 1rem; border:none; border-radius:var(--rs); cursor:pointer; font-size:.8rem; font-weight:600; transition:.2s; font-family:inherit; }
+    .btn-p { background:var(--accent); color:#fff; } .btn-p:hover { background:#6a5fe0; }
+    .btn-o { background:transparent; border:1px solid var(--border); color:var(--t2); } .btn-o:hover { border-color:var(--accent); color:var(--a2); }
+    .btn-d { background:var(--red); color:#fff; }
+    .btn-sm { padding:3px 9px; font-size:.7rem; }
+
+    .chip-row { display:flex; gap:3px; flex-wrap:wrap; margin-top:3px; }
+    .chip { background:#2e2860; border:1px solid var(--accent); color:var(--a2); padding:2px 7px 2px 5px; border-radius:99px; font-size:.68rem; display:flex; align-items:center; gap:3px; }
+    .chip button { background:none; border:none; color:var(--a2); cursor:pointer; font-size:.8rem; line-height:1; padding:0; }
+    .chip-add { display:flex; gap:4px; }
+    .chip-add input { flex:1; }
+
+    /* ── Agent list ── */
+    .list-wrap { padding:.75rem; display:flex; flex-direction:column; gap:.5rem; }
+    .agent-card { background:var(--s2); border:1px solid var(--border); border-radius:var(--r); padding:.65rem; cursor:pointer; transition:.2s; }
+    .agent-card:hover,.agent-card.sel { border-color:var(--accent); }
+    .ac-h { display:flex; justify-content:space-between; align-items:flex-start; gap:6px; }
+    .ac-name { font-weight:700; font-size:.85rem; color:var(--a2); }
+    .ac-type { font-size:.65rem; background:var(--border); color:var(--t2); padding:2px 6px; border-radius:99px; }
+    .ac-desc { font-size:.72rem; color:var(--t2); margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .ac-id   { font-size:.62rem; color:var(--t3); font-family:monospace; margin-top:2px; }
+
+    /* ── Main ── */
+    .main { display:flex; flex-direction:column; overflow:hidden; }
+    .empty { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1rem; color:var(--t2); }
+    .empty-icon { font-size:3.5rem; opacity:.2; }
+    .empty p { font-size:.88rem; }
+
+    /* ── Workspace ── */
+    #ws { display:none; flex:1; flex-direction:column; overflow:hidden; }
+    .ws-bar { padding:.7rem 1.4rem; background:var(--surface); border-bottom:1px solid var(--border); display:flex; align-items:center; gap:.8rem; flex-shrink:0; }
+    .ws-av { width:36px; height:36px; border-radius:50%; background:linear-gradient(135deg,var(--accent),var(--a2)); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:1rem; flex-shrink:0; }
+    .ws-info { flex:1; }
+    .ws-info h2 { font-size:.9rem; color:var(--a2); }
+    .ws-info p  { font-size:.72rem; color:var(--t2); margin-top:1px; }
+    .ws-body { flex:1; overflow-y:auto; padding:1.25rem; }
+
+    /* ── Task grid ── */
+    .sec-title { font-size:.68rem; text-transform:uppercase; letter-spacing:.08em; color:var(--t3); margin-bottom:.65rem; display:flex; align-items:center; gap:.4rem; }
+    .sec-title::after { content:''; flex:1; height:1px; background:var(--border); }
+    .task-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(148px,1fr)); gap:.65rem; margin-bottom:1.2rem; }
+
+    .task-card {
+      background:var(--s2); border:1px solid var(--border); border-radius:var(--r);
+      padding:.85rem .75rem; cursor:pointer; transition:all .18s;
+      display:flex; flex-direction:column; gap:.4rem; position:relative; overflow:hidden; user-select:none;
+    }
+    .task-card::before { content:''; position:absolute; inset:0; background:linear-gradient(135deg,var(--tc,var(--accent))1a,transparent); opacity:0; transition:opacity .2s; }
+    .task-card:hover { border-color:var(--tc,var(--accent)); transform:translateY(-2px); box-shadow:0 6px 20px #0006; }
+    .task-card:hover::before { opacity:1; }
+    .task-card:active { transform:translateY(0); }
+    .task-card.run { pointer-events:none; opacity:.65; }
+    .t-spin { position:absolute; top:.45rem; left:.45rem; width:14px; height:14px; border:2px solid var(--border); border-top-color:var(--a2); border-radius:50%; animation:spin .7s linear infinite; display:none; }
+    .task-card.run .t-spin { display:block; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+    .t-ico { font-size:1.65rem; line-height:1; }
+    .t-lbl { font-size:.78rem; font-weight:600; color:var(--text); line-height:1.3; }
+    .t-dsc { font-size:.66rem; color:var(--t2); line-height:1.35; }
+
+    /* ── Result ── */
+    .result-panel { margin-top:1.2rem; background:var(--s2); border:1px solid var(--border); border-radius:var(--r); overflow:hidden; animation:slin .22s ease; }
+    @keyframes slin { from{opacity:0;transform:translateY(7px)} to{opacity:1;transform:translateY(0)} }
+    .rp-head { padding:.55rem .9rem; background:var(--s3); border-bottom:1px solid var(--border); display:flex; align-items:center; gap:.5rem; }
+    .rp-ico { font-size:.95rem; }
+    .rp-ttl { font-size:.8rem; font-weight:600; color:var(--a2); flex:1; }
+    .rp-mdl { font-size:.62rem; color:var(--t3); font-family:monospace; }
+    .rp-x { background:none; border:none; color:var(--t2); cursor:pointer; font-size:.95rem; padding:2px 5px; border-radius:4px; } .rp-x:hover{background:var(--border);}
+    .rp-body { padding:.85rem 1rem; font-size:.86rem; line-height:1.8; color:var(--text); white-space:pre-wrap; }
+
+    /* ── Modal ── */
+    #pm { display:none; position:fixed; inset:0; background:#000b; z-index:500; align-items:center; justify-content:center; }
+    #pm.open { display:flex; }
+    .pm-box { background:var(--surface); border:1px solid var(--border); border-radius:var(--r); width:min(440px,92vw); max-height:82vh; overflow-y:auto; box-shadow:0 20px 60px #0009; animation:slin .2s ease; }
+    .pm-h { padding:.85rem 1.1rem; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:.6rem; }
+    .pm-h-ico { font-size:1.4rem; }
+    .pm-h h3 { flex:1; font-size:.9rem; }
+    .pm-h button { background:none; border:none; color:var(--t2); cursor:pointer; font-size:1.1rem; }
+    .pm-body { padding:1rem 1.1rem; display:flex; flex-direction:column; gap:.7rem; }
+    .pm-foot { padding:.65rem 1.1rem; border-top:1px solid var(--border); display:flex; justify-content:flex-end; gap:.5rem; }
+
+    .alert { padding:.5rem .8rem; border-radius:var(--rs); font-size:.76rem; border:1px solid; }
+    .alert-ok  { background:#0a2e1a; border-color:var(--green); color:#86efac; }
+    .alert-err { background:#2e0a0a; border-color:var(--red);   color:#fca5a5; }
+
+    ::-webkit-scrollbar{width:5px} ::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+
+    /* ── Debug Panel ── */
+    #dbg {
+      position:fixed; bottom:0; left:0; right:0; z-index:400;
+      background:#0a0a0f; border-top:1px solid var(--border);
+      font-family:'Courier New',monospace; font-size:.72rem;
+      transition: height .2s;
+    }
+    #dbg-bar {
+      padding:4px 12px; display:flex; align-items:center; gap:8px;
+      cursor:pointer; user-select:none; border-bottom:1px solid transparent;
+    }
+    #dbg.open #dbg-bar { border-bottom-color:var(--border); }
+    #dbg-status-dot { width:6px; height:6px; border-radius:50%; background:var(--t3); flex-shrink:0; }
+    #dbg-status-dot.idle    { background:var(--t3); }
+    #dbg-status-dot.running { background:var(--yellow); box-shadow:0 0 5px var(--yellow); animation:pulse .8s infinite; }
+    #dbg-status-dot.ok      { background:var(--green);  box-shadow:0 0 5px var(--green);  }
+    #dbg-status-dot.err     { background:var(--red);    box-shadow:0 0 5px var(--red);    }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+    #dbg-summary { color:var(--t2); flex:1; }
+    #dbg-summary b { color:var(--text); }
+    #dbg-toggle { color:var(--t3); font-size:.65rem; }
+    #dbg-log {
+      display:none; max-height:180px; overflow-y:auto;
+      padding:6px 12px 8px; display:none; flex-direction:column; gap:2px;
+    }
+    #dbg.open #dbg-log { display:flex; }
+    .dbg-line { display:flex; gap:8px; line-height:1.6; }
+    .dbg-time { color:var(--t3); flex-shrink:0; }
+    .dbg-step { color:var(--t2); }
+    .dbg-line.phase  .dbg-step { color:var(--blue); }
+    .dbg-line.ok     .dbg-step { color:var(--green); }
+    .dbg-line.warn   .dbg-step { color:var(--yellow); }
+    .dbg-line.err    .dbg-step { color:var(--red); }
+    .dbg-line.model  .dbg-step { color:var(--a2); }
+    #dbg-clear { margin-right:auto; color:var(--t3); cursor:pointer; font-size:.65rem; padding:1px 6px; border:1px solid var(--border); border-radius:3px; background:none; }
+    #dbg-clear:hover { border-color:var(--accent); color:var(--accent2); }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">⚡ Petros Agent</div>
+  <span class="badge">v2</span>
+  <div id="hw"><div class="dot" id="hdot"></div><span id="htext">بررسی...</span></div>
+</header>
+
+<div class="app">
+
+<!-- ══════════ SIDEBAR ══════════ -->
+<aside class="sidebar">
+  <div class="stabs">
+    <button class="stab active" onclick="stab('new')">+ ایجنت جدید</button>
+    <button class="stab" onclick="stab('list')">ایجنت‌ها</button>
+  </div>
+
+  <!-- ── NEW AGENT pane ── -->
+  <div class="spane active" id="sp-new">
+
+    <!-- Template Picker -->
+    <div class="tpl-search">
+      <input id="tpl-q" placeholder="🔍  جستجو در انواع ایجنت..." oninput="filterTpl(this.value)" />
+    </div>
+    <div id="tpl-list" style="flex:1;overflow-y:auto"></div>
+
+    <!-- Create Form (collapsed until template selected) -->
+    <div class="form-wrap" id="form-wrap" style="display:none">
+      <div class="form-title">
+        <span id="form-tpl-icon"></span>
+        <span id="form-tpl-name">پیکربندی ایجنت</span>
+        <button class="btn btn-o btn-sm" style="margin-right:auto" onclick="clearForm()">× بستن</button>
+      </div>
+      <div id="form-msg"></div>
+
+      <div class="fg"><label>نام *</label><input id="f-name" placeholder="مثال: دستیار فروشگاه آنلاین" /></div>
+      <div class="fg"><label>توضیحات *</label><textarea id="f-desc" placeholder="توضیح کامل درباره این ایجنت و وظایفش..."></textarea></div>
+      <div class="row2">
+        <div class="fg"><label>زبان</label>
+          <select id="f-lang"><option value="fa">فارسی</option><option value="en">English</option></select></div>
+        <div class="fg"><label>لحن</label>
+          <select id="f-tone">
+            <option value="friendly">دوستانه</option>
+            <option value="professional">حرفه‌ای</option>
+            <option value="formal">رسمی</option>
+            <option value="casual">غیررسمی</option>
+          </select></div>
+      </div>
+
+      <div class="fg">
+        <label>وظایف اضافی</label>
+        <div class="chip-add"><input id="f-cap" placeholder="افزودن وظیفه..." onkeydown="if(event.key==='Enter')addCap()" /><button class="btn btn-o btn-sm" onclick="addCap()">+</button></div>
+        <div class="chip-row" id="f-caps"></div>
+      </div>
+
+      <div class="row2">
+        <div class="fg"><label>تلفن</label><input id="f-phone" placeholder="021-..." /></div>
+        <div class="fg"><label>ایمیل</label><input id="f-email" placeholder="info@..." /></div>
+      </div>
+      <div class="fg"><label>آدرس / وبسایت</label><input id="f-addr" placeholder="تهران..." /></div>
+      <div class="fg"><label>دستور اضافی</label><textarea id="f-inst" placeholder="هر دستور خاصی..." style="min-height:40px"></textarea></div>
+
+      <button class="btn btn-p" onclick="createAgent()" style="width:100%">🚀 ساخت ایجنت</button>
+    </div>
+  </div>
+
+  <!-- ── LIST pane ── -->
+  <div class="spane" id="sp-list">
+    <div class="list-wrap">
+      <button class="btn btn-o btn-sm" onclick="loadList()" style="align-self:flex-end">↻ بروزرسانی</button>
+      <div id="agents-list"><p style="color:var(--t2);font-size:.8rem;text-align:center">بارگذاری...</p></div>
+    </div>
+  </div>
+</aside>
+
+<!-- ══════════ MAIN ══════════ -->
+<main class="main">
+  <div class="empty" id="empty-state">
+    <div class="empty-icon">🤖</div>
+    <p>یک ایجنت انتخاب کنید یا بسازید</p>
+    <button class="btn btn-p btn-sm" onclick="stab('new')">ساخت ایجنت جدید</button>
+  </div>
+
+  <div id="ws">
+    <div class="ws-bar">
+      <div class="ws-av" id="ws-av"></div>
+      <div class="ws-info"><h2 id="ws-name"></h2><p id="ws-meta"></p></div>
+      <button class="btn btn-d btn-sm" onclick="deleteAgent()">حذف</button>
+    </div>
+    <div class="ws-body" id="ws-body"></div>
+  </div>
+</main>
+</div>
+
+<!-- ══ Debug Panel ══ -->
+<div id="dbg">
+  <div id="dbg-bar" onclick="toggleDbg()">
+    <div id="dbg-status-dot" class="idle"></div>
+    <span id="dbg-summary">آماده</span>
+    <button id="dbg-clear" onclick="event.stopPropagation();clearDbg()">پاک</button>
+    <span id="dbg-toggle">▲ دیباگ</span>
+  </div>
+  <div id="dbg-log"></div>
+</div>
+
+<!-- ══ Param Modal ══ -->
+<div id="pm">
+  <div class="pm-box">
+    <div class="pm-h"><span class="pm-h-ico" id="pm-ico"></span><h3 id="pm-ttl"></h3><button onclick="closeModal()">✕</button></div>
+    <div class="pm-body" id="pm-fields"></div>
+    <div class="pm-foot">
+      <button class="btn btn-o" onclick="closeModal()">انصراف</button>
+      <button class="btn btn-p" onclick="submitTask()">اجرا</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════
+   DEBUG ENGINE
+═══════════════════════════════════════ */
+let _dbgOpen = false, _dbgStart = null;
+
+function dbg(msg, type='phase') {
+  const now = new Date();
+  const ts = now.toTimeString().slice(0,8);
+  const elapsed = _dbgStart ? ` +${((now-_dbgStart)/1000).toFixed(1)}s` : '';
+  const log = document.getElementById('dbg-log');
+  const line = document.createElement('div');
+  line.className = `dbg-line ${type}`;
+  line.innerHTML = `<span class="dbg-time">${ts}${elapsed}</span><span class="dbg-step">${msg}</span>`;
+  log.appendChild(line);
+  log.scrollTop = log.scrollHeight;
+  const dot = document.getElementById('dbg-status-dot');
+  const sum = document.getElementById('dbg-summary');
+  if (type==='phase') { dot.className='running'; sum.innerHTML=`<b>${msg}</b>`; }
+  if (type==='ok')    { dot.className='ok';      sum.innerHTML=`<b>✓ ${msg}</b>`; }
+  if (type==='err')   { dot.className='err';     sum.innerHTML=`<b>✗ ${msg}</b>`; }
+  if (type==='warn')  { dot.className='running'; sum.innerHTML=msg; }
+  if (type==='model') { sum.innerHTML += ` <span style="color:var(--a2)">[${msg}]</span>`; }
+  if (type==='err' && !_dbgOpen) toggleDbg();
+}
+function dbgStart(label) {
+  _dbgStart = new Date();
+  const sep = document.createElement('div');
+  sep.style.cssText = 'border-top:1px solid #2a2a3d;margin:4px 0';
+  document.getElementById('dbg-log').appendChild(sep);
+  dbg(`▶ ${label}`, 'phase');
+}
+function dbgEnd(label, ok=true) { dbg(ok?`✓ ${label}`:` ✗ ${label}`, ok?'ok':'err'); }
+function toggleDbg() {
+  _dbgOpen = !_dbgOpen;
+  document.getElementById('dbg').classList.toggle('open', _dbgOpen);
+  document.getElementById('dbg-toggle').textContent = _dbgOpen ? '▼ دیباگ' : '▲ دیباگ';
+}
+function clearDbg() {
+  document.getElementById('dbg-log').innerHTML = '';
+  document.getElementById('dbg-summary').textContent = 'آماده';
+  document.getElementById('dbg-status-dot').className = 'idle';
+}
+
+/* ═══════════════════════════════════════
+   AGENT TEMPLATES  (9 categories)
+═══════════════════════════════════════ */
+const CATEGORIES = [
+  {
+    cat:'جستجو و اطلاعات', icon:'🔍',
+    agents:[
+      { id:'web_search',    name:'Web Search',          icon:'🌐', color:'#38bdf8', type:'search',   desc:'جستجوی کلی وب و دریافت اطلاعات به‌روز', caps:['جستجوی وب','خلاصه‌سازی نتایج','ارائه منابع'] },
+      { id:'news_search',   name:'News Monitor',        icon:'📰', color:'#f59e0b', type:'search',   desc:'دنبال کردن اخبار مهم و مرتبط با موضوع', caps:['جستجوی اخبار','تحلیل رویدادها','هشدار خبری'] },
+      { id:'maps_agent',    name:'Maps & Location',     icon:'🗺️', color:'#22c55e', type:'location', desc:'جستجوی مکان، مسیر و نزدیک‌ترین‌ها', caps:['جستجوی مکان','مسیریابی','اطلاعات کسب‌وکار نزدیک'] },
+      { id:'semantic',      name:'Semantic Search',     icon:'🧠', color:'#a78bfa', type:'search',   desc:'جستجوی معنایی داخل دانش‌پایه اختصاصی', caps:['جستجوی معنایی','سوال‌وجواب دقیق','یافتن مرتبط‌ترین'] },
+      { id:'img_search',    name:'Image Search',        icon:'🖼️', color:'#f97316', type:'search',   desc:'جستجوی معکوس تصویر و توضیح تصاویر', caps:['توصیف تصویر','جستجوی معکوس','تشخیص محتوا'] },
+      { id:'reddit',        name:'Reddit/Social Search',icon:'💬', color:'#ef4444', type:'search',   desc:'جستجو در Reddit, Twitter/X, GitHub, Arxiv', caps:['جستجوی اجتماعی','تحلیل نظرات','یافتن ترندها'] },
+    ]
+  },
+  {
+    cat:'زمان و برنامه‌ریزی', icon:'📅',
+    agents:[
+      { id:'calendar',      name:'Calendar & Reminder', icon:'🗓️', color:'#6c63ff', type:'productivity', desc:'ساخت یادآوری، رویداد و تقویم هوشمند', caps:['ساخت رویداد','یادآوری','تقویم هفتگی','رویداد تکراری'] },
+      { id:'scheduler',     name:'Scheduler',           icon:'⏰', color:'#22c55e', type:'productivity', desc:'بهینه‌سازی زمان‌بندی روز و هفته', caps:['برنامه‌ریزی روز','اولویت‌بندی','بهینه‌سازی وقت'] },
+      { id:'deadline',      name:'Deadline Tracker',    icon:'⏳', color:'#f59e0b', type:'productivity', desc:'پیگیری ددلاین‌ها و ارسال هشدار', caps:['ثبت ددلاین','هشدار مهلت','گزارش وضعیت'] },
+    ]
+  },
+  {
+    cat:'محتوا و خلاقیت', icon:'✍️',
+    agents:[
+      { id:'text_gen',      name:'Text Generation',     icon:'📝', color:'#a78bfa', type:'content',  desc:'نوشتن مقاله، ایمیل، پست و محتوای متنی', caps:['نوشتن مقاله','پست شبکه اجتماعی','ایمیل حرفه‌ای','داستان‌نویسی'] },
+      { id:'code_gen',      name:'Code Generator',      icon:'💻', color:'#38bdf8', type:'code',     desc:'تولید کد و رفع اشکال در هر زبان', caps:['تولید کد','رفع باگ','بازنویسی','توضیح کد'] },
+      { id:'img_gen',       name:'Image Generation',    icon:'🎨', color:'#f97316', type:'creative', desc:'تولید تصویر با Flux, DALL·E و Stable Diffusion', caps:['تولید تصویر','ویرایش تصویر','طراحی لوگو'] },
+      { id:'voice_agent',   name:'Voice & Audio',       icon:'🎙️', color:'#22c55e', type:'audio',    desc:'متن به صدا، صدا به متن، پادکست خودکار', caps:['متن به گفتار','گفتار به متن','تولید پادکست'] },
+    ]
+  },
+  {
+    cat:'تحلیل و پردازش', icon:'📊',
+    agents:[
+      { id:'data_analysis', name:'Data Analysis',       icon:'📈', color:'#22c55e', type:'analysis', desc:'تحلیل داده، آمار و ویژوالیزیشن خودکار', caps:['تحلیل داده','نمودار','آمار توصیفی','پیش‌بینی'] },
+      { id:'doc_intel',     name:'Document Intelligence',icon:'📄',color:'#38bdf8', type:'analysis', desc:'استخراج اطلاعات از PDF, Word, Excel', caps:['خلاصه‌سازی','استخراج داده','پاسخ به سند','دسته‌بندی'] },
+      { id:'finance',       name:'Financial Analysis',  icon:'💰', color:'#f59e0b', type:'analysis', desc:'تحلیل سهام، بودجه شخصی و پیش‌بینی مالی', caps:['تحلیل سهام','بودجه‌ریزی','پیش‌بینی مالی','ریسک'] },
+      { id:'sentiment',     name:'Sentiment Analysis',  icon:'💭', color:'#a78bfa', type:'analysis', desc:'تحلیل نظرات کاربران و احساسات متن', caps:['تحلیل نظرات','دسته‌بندی احساس','گزارش برند'] },
+    ]
+  },
+  {
+    cat:'ارتباط و پشتیبانی', icon:'💬',
+    agents:[
+      { id:'support',       name:'Customer Support',    icon:'🎧', color:'#6c63ff', type:'support',  desc:'پاسخ خودکار تیکت‌ها و پشتیبانی چت', caps:['پاسخ تیکت','FAQ','ارجاع به انسان','گزارش مشکل'] },
+      { id:'email',         name:'Email Assistant',     icon:'📧', color:'#38bdf8', type:'email',    desc:'خواندن، دسته‌بندی و پاسخ به ایمیل', caps:['دسته‌بندی ایمیل','پیش‌نویس پاسخ','اولویت‌بندی','فیلتر اسپم'] },
+      { id:'translator',    name:'Translation Agent',   icon:'🌍', color:'#22c55e', type:'language', desc:'ترجمه متن با تطبیق فرهنگی و زمینه', caps:['ترجمه متن','تطبیق فرهنگی','ویرایش ترجمه','چندزبانه'] },
+      { id:'meeting',       name:'Meeting Assistant',   icon:'📋', color:'#f59e0b', type:'meeting',  desc:'خلاصه جلسات و استخراج تسک‌های عملی', caps:['خلاصه جلسه','استخراج تسک','ارسال ایمیل پیگیری','یادداشت'] },
+    ]
+  },
+  {
+    cat:'اتوماسیون و یکپارچه‌سازی', icon:'⚙️',
+    agents:[
+      { id:'workflow',      name:'Workflow Automation',  icon:'🔄', color:'#a78bfa', type:'automation', desc:'اتصال به Zapier, n8n, Make.com', caps:['اتوماسیون وظیفه','اتصال API','زمان‌بندی عملیات'] },
+      { id:'social',        name:'Social Media Manager', icon:'📱', color:'#f97316', type:'social',     desc:'پست‌گذاری، پاسخ و تحلیل شبکه‌های اجتماعی', caps:['تولید محتوا','زمان‌بندی پست','پاسخ کامنت','تحلیل'] },
+      { id:'shopping',      name:'Shopping Assistant',   icon:'🛍️', color:'#ef4444', type:'shopping',   desc:'مقایسه قیمت و پیدا کردن بهترین پیشنهاد', caps:['مقایسه قیمت','پیشنهاد خرید','ردیابی قیمت','تخفیف'] },
+      { id:'travel',        name:'Travel Planner',       icon:'✈️', color:'#38bdf8', type:'travel',     desc:'برنامه‌ریزی کامل سفر: پرواز، هتل، برنامه', caps:['برنامه سفر','رزرو پرواز','پیشنهاد هتل','جاذبه‌ها'] },
+    ]
+  },
+  {
+    cat:'شخصی‌سازی و توصیه', icon:'⭐',
+    agents:[
+      { id:'recommend',     name:'Recommendation Engine',icon:'🎯', color:'#f59e0b', type:'recommend', desc:'پیشنهاد محصول، فیلم، موسیقی و مسیر یادگیری', caps:['پیشنهاد محصول','پیشنهاد فیلم','مسیر یادگیری','محتوای مرتبط'] },
+      { id:'knowledge',     name:'Personal Knowledge',   icon:'🧩', color:'#a78bfa', type:'knowledge', desc:'جستجو در یادداشت‌ها و دانش شخصی کاربر', caps:['جستجوی یادداشت','خلاصه‌سازی','ارتباط ایده‌ها'] },
+      { id:'habit',         name:'Habit & Coach',        icon:'💪', color:'#22c55e', type:'coaching',  desc:'مربی عادت‌ها، سلامتی و بهره‌وری شخصی', caps:['ثبت عادت','تحلیل پیشرفت','انگیزه','برنامه روزانه'] },
+    ]
+  },
+  {
+    cat:'نظارتی و هوشمند', icon:'🔔',
+    agents:[
+      { id:'price_track',   name:'Price Tracker',        icon:'💹', color:'#22c55e', type:'monitor', desc:'ردیابی قیمت محصولات و اطلاع‌رسانی تغییر', caps:['ردیابی قیمت','هشدار تغییر','گزارش تاریخی'] },
+      { id:'news_monitor',  name:'News Intelligence',    icon:'📡', color:'#38bdf8', type:'monitor', desc:'نظارت بر اخبار مهم مرتبط با کاربر', caps:['پایش اخبار','هشدار فوری','خلاصه روزانه'] },
+      { id:'sys_monitor',   name:'System Monitor',       icon:'🖥️', color:'#f59e0b', type:'monitor', desc:'نظارت بر سرورها، اپ‌ها و لاگ‌ها', caps:['نظارت سرور','تحلیل لاگ','هشدار خرابی','گزارش عملکرد'] },
+      { id:'health_monitor',name:'Health Monitor',       icon:'❤️', color:'#ef4444', type:'health',  desc:'تحلیل داده‌های سلامتی و توصیه‌های بهداشتی', caps:['ثبت سلامتی','تحلیل داده','توصیه سبک زندگی'] },
+    ]
+  },
+  {
+    cat:'پیشرفته و چند منظوره', icon:'🚀',
+    agents:[
+      { id:'orchestrator',  name:'Multi-Agent Orchestrator',icon:'🕸️',color:'#a78bfa',type:'advanced',desc:'ایجنت اصلی که چند ایجنت دیگر را مدیریت می‌کند',caps:['هماهنگی ایجنت‌ها','تقسیم وظایف','ادغام نتایج'] },
+      { id:'rag',           name:'RAG Agent',              icon:'📚', color:'#6c63ff', type:'advanced', desc:'جستجو در دانش‌پایه + تولید پاسخ دقیق', caps:['جستجوی اسناد','پاسخ مستند','استناد منبع'] },
+      { id:'tool_use',      name:'Tool-Use Agent',         icon:'🔧', color:'#f97316', type:'advanced', desc:'ایجنتی که APIهای مختلف را فراخوانی می‌کند', caps:['اجرای ابزار','ترکیب API','اتوماسیون پیچیده'] },
+      { id:'reasoning',     name:'Reasoning Agent',        icon:'🔬', color:'#38bdf8', type:'advanced', desc:'حل مسئله گام‌به‌گام با Chain-of-Thought', caps:['تفکر زنجیره‌ای','حل مسئله','استدلال منطقی'] },
+      { id:'critic',        name:'Critic Agent',           icon:'🔍', color:'#22c55e', type:'advanced', desc:'بررسی و بهبود خروجی ایجنت‌های دیگر', caps:['نقد خروجی','بهبود کیفیت','تشخیص خطا','امتیازدهی'] },
+    ]
+  },
+];
+
+/* task configs per agent type */
+const TASK_MAP = {
+  search:     [{name:'search',    label:'جستجو',          icon:'🔍',color:'#38bdf8',desc:'جستجوی اطلاعات',params:[{key:'q',label:'موضوع جستجو',type:'text',ph:'چه چیزی جستجو کنم؟'}]},
+               {name:'summary',   label:'خلاصه‌سازی',     icon:'📋',color:'#a78bfa',desc:'خلاصه موضوع',   params:[{key:'topic',label:'موضوع',type:'text',ph:'موضوع مورد نظر'}]},
+               {name:'compare',   label:'مقایسه',         icon:'⚖️',color:'#f59e0b',desc:'مقایسه گزینه‌ها',params:[{key:'items',label:'گزینه‌ها',type:'text',ph:'مثال: iOS در مقابل Android'}]},
+               {name:'latest',    label:'آخرین اخبار',    icon:'📰',color:'#22c55e',desc:'جدیدترین اطلاعات',params:[{key:'topic',label:'موضوع',type:'text',ph:'مثال: هوش مصنوعی'}]},
+              ],
+  location:   [{name:'nearby',    label:'نزدیک‌ترین‌ها', icon:'📍',color:'#22c55e',desc:'مکان‌های نزدیک', params:[{key:'type',label:'نوع مکان',type:'text',ph:'مثال: رستوران'},{key:'loc',label:'موقعیت',type:'text',ph:'مثال: میدان آزادی تهران'}]},
+               {name:'route',     label:'مسیریابی',       icon:'🗺️',color:'#38bdf8',desc:'بهترین مسیر',   params:[{key:'from',label:'مبدا',type:'text',ph:''},{key:'to',label:'مقصد',type:'text',ph:''}]},
+               {name:'info',      label:'اطلاعات مکان',   icon:'🏛️',color:'#a78bfa',desc:'جزئیات مکان',   params:[{key:'place',label:'نام مکان',type:'text',ph:''}]},
+              ],
+  productivity:[{name:'plan_day', label:'برنامه روز',     icon:'☀️',color:'#f59e0b',desc:'برنامه‌ریزی روز',params:[{key:'tasks',label:'تسک‌ها',type:'text',ph:'تسک‌های امروز را بنویسید'}]},
+               {name:'reminder',  label:'یادآوری',        icon:'🔔',color:'#6c63ff',desc:'ثبت یادآوری',   params:[{key:'what',label:'یادآوری چه؟',type:'text',ph:''},{key:'when',label:'چه زمانی؟',type:'text',ph:'مثال: فردا ساعت ۱۰'}]},
+               {name:'weekly',    label:'بررسی هفته',     icon:'📅',color:'#22c55e',desc:'خلاصه هفتگی',   params:[]},
+              ],
+  content:    [{name:'write',     label:'نوشتن محتوا',   icon:'✍️',color:'#a78bfa',desc:'تولید محتوا',    params:[{key:'type',label:'نوع',type:'text',ph:'مقاله/پست/ایمیل'},{key:'topic',label:'موضوع',type:'text',ph:''}]},
+               {name:'post',      label:'پست اجتماعی',   icon:'📱',color:'#f97316',desc:'پست شبکه اجتماعی',params:[{key:'topic',label:'موضوع',type:'text',ph:''},{key:'tone',label:'لحن',type:'text',ph:'طنز/جدی/انگیزشی'}]},
+               {name:'email_tpl', label:'ایمیل حرفه‌ای', icon:'📧',color:'#38bdf8',desc:'نوشتن ایمیل',    params:[{key:'to',label:'گیرنده',type:'text',ph:''},{key:'subject',label:'موضوع',type:'text',ph:''}]},
+              ],
+  code:       [{name:'generate',  label:'تولید کد',       icon:'⌨️',color:'#38bdf8',desc:'نوشتن کد',      params:[{key:'lang',label:'زبان',type:'text',ph:'Python/JS/...'},{key:'task',label:'وظیفه',type:'text',ph:'توضیح برنامه'}]},
+               {name:'debug',     label:'رفع باگ',        icon:'🐛',color:'#ef4444',desc:'پیدا کردن خطا', params:[{key:'code',label:'کد',type:'text',ph:'کد مشکل‌دار را بنویسید'},{key:'error',label:'خطا',type:'text',ph:'پیام خطا'}]},
+               {name:'review',    label:'بررسی کد',       icon:'🔍',color:'#22c55e',desc:'Code Review',     params:[{key:'code',label:'کد',type:'text',ph:''}]},
+              ],
+  analysis:   [{name:'analyze',   label:'تحلیل',          icon:'📊',color:'#22c55e',desc:'تحلیل داده',     params:[{key:'data',label:'داده / موضوع',type:'text',ph:''}]},
+               {name:'summarize', label:'خلاصه‌سازی',     icon:'📋',color:'#38bdf8',desc:'خلاصه سند',      params:[{key:'text',label:'متن / لینک',type:'text',ph:''}]},
+               {name:'compare',   label:'مقایسه',         icon:'⚖️',color:'#f59e0b',desc:'مقایسه',         params:[{key:'a',label:'گزینه اول',type:'text',ph:''},{key:'b',label:'گزینه دوم',type:'text',ph:''}]},
+               {name:'insight',   label:'استخراج بینش',  icon:'💡',color:'#a78bfa',desc:'نکات کلیدی',     params:[{key:'topic',label:'موضوع',type:'text',ph:''}]},
+              ],
+  support:    [{name:'answer',    label:'پاسخ به سوال',   icon:'💬',color:'#6c63ff',desc:'پاسخ مشتری',     params:[{key:'q',label:'سوال مشتری',type:'text',ph:''}]},
+               {name:'faq',       label:'سوالات رایج',    icon:'❓',color:'#a78bfa',desc:'FAQ کسب‌وکار',  params:[]},
+               {name:'complaint', label:'رسیدگی شکایت',  icon:'⚠️',color:'#ef4444',desc:'پردازش شکایت',  params:[{key:'issue',label:'مشکل',type:'text',ph:'توضیح مشکل مشتری'}]},
+               {name:'followup',  label:'پیگیری',         icon:'📩',color:'#22c55e',desc:'پیام پیگیری',    params:[{key:'name',label:'نام مشتری',type:'text',ph:''},{key:'issue',label:'موضوع',type:'text',ph:''}]},
+              ],
+  email:      [{name:'draft',     label:'پیش‌نویس',       icon:'✏️',color:'#38bdf8',desc:'پیش‌نویس ایمیل',params:[{key:'to',label:'گیرنده',type:'text',ph:''},{key:'about',label:'موضوع',type:'text',ph:''}]},
+               {name:'reply',     label:'پاسخ',           icon:'↩️',color:'#22c55e',desc:'پاسخ به ایمیل', params:[{key:'original',label:'ایمیل اصلی',type:'text',ph:'متن ایمیل دریافت‌شده'}]},
+               {name:'subject',   label:'موضوع ایمیل',    icon:'📌',color:'#f59e0b',desc:'پیشنهاد موضوع',  params:[{key:'content',label:'محتوای ایمیل',type:'text',ph:''}]},
+              ],
+  language:   [{name:'translate', label:'ترجمه',          icon:'🌍',color:'#22c55e',desc:'ترجمه متن',      params:[{key:'text',label:'متن',type:'text',ph:''},{key:'to',label:'به زبان',type:'text',ph:'English/فارسی/...'}]},
+               {name:'improve',   label:'بهبود متن',      icon:'✨',color:'#a78bfa',desc:'ویرایش و بهبود', params:[{key:'text',label:'متن',type:'text',ph:''}]},
+              ],
+  meeting:    [{name:'summarize', label:'خلاصه جلسه',     icon:'📋',color:'#6c63ff',desc:'خلاصه‌سازی',    params:[{key:'notes',label:'یادداشت جلسه',type:'text',ph:'متن جلسه یا صورتجلسه'}]},
+               {name:'action',    label:'تسک‌های عملی',   icon:'✅',color:'#22c55e',desc:'Action Items',   params:[{key:'text',label:'متن جلسه',type:'text',ph:''}]},
+              ],
+  automation: [{name:'workflow',  label:'طراحی Workflow', icon:'🔄',color:'#a78bfa',desc:'طراحی گردش‌کار', params:[{key:'goal',label:'هدف',type:'text',ph:'مثال: ارسال ایمیل هر شب'}]},
+               {name:'trigger',   label:'تریگر خودکار',   icon:'⚡',color:'#f59e0b',desc:'طراحی تریگر',   params:[{key:'when',label:'چه زمانی',type:'text',ph:''},{key:'do',label:'چه کاری',type:'text',ph:''}]},
+              ],
+  social:     [{name:'post',      label:'پست جدید',       icon:'✍️',color:'#f97316',desc:'تولید پست',     params:[{key:'platform',label:'پلتفرم',type:'text',ph:'اینستاگرام/توییتر'},{key:'topic',label:'موضوع',type:'text',ph:''}]},
+               {name:'hashtag',   label:'هشتگ',           icon:'#️⃣',color:'#38bdf8',desc:'پیشنهاد هشتگ',  params:[{key:'topic',label:'موضوع پست',type:'text',ph:''}]},
+               {name:'bio',       label:'بیو پروفایل',    icon:'👤',color:'#22c55e',desc:'نوشتن بیو',      params:[{key:'about',label:'درباره چه کسی',type:'text',ph:''}]},
+              ],
+  shopping:   [{name:'compare',   label:'مقایسه محصول',   icon:'⚖️',color:'#f59e0b',desc:'مقایسه قیمت',   params:[{key:'product',label:'محصول',type:'text',ph:''},{key:'budget',label:'بودجه',type:'text',ph:'مثال: ۵ میلیون'}]},
+               {name:'recommend', label:'پیشنهاد خرید',   icon:'🎯',color:'#22c55e',desc:'بهترین گزینه',   params:[{key:'need',label:'نیاز',type:'text',ph:'چه چیزی می‌خواهید؟'},{key:'budget',label:'بودجه',type:'text',ph:''}]},
+              ],
+  travel:     [{name:'plan',      label:'برنامه سفر',     icon:'🗓️',color:'#6c63ff',desc:'برنامه کامل',    params:[{key:'dest',label:'مقصد',type:'text',ph:''},{key:'days',label:'تعداد روز',type:'number',ph:'5'},{key:'budget',label:'بودجه',type:'text',ph:''}]},
+               {name:'hotel',     label:'پیشنهاد هتل',   icon:'🏨',color:'#38bdf8',desc:'انتخاب هتل',     params:[{key:'city',label:'شهر',type:'text',ph:''},{key:'stars',label:'ستاره',type:'number',ph:'4'}]},
+               {name:'packing',   label:'لیست چمدان',     icon:'🧳',color:'#22c55e',desc:'چه ببریم',       params:[{key:'dest',label:'مقصد',type:'text',ph:''},{key:'days',label:'روز',type:'number',ph:''}]},
+              ],
+  recommend:  [{name:'product',   label:'پیشنهاد محصول', icon:'🛍️',color:'#f59e0b',desc:'بهترین محصول',   params:[{key:'cat',label:'دسته‌بندی',type:'text',ph:'مثال: گوشی موبایل'},{key:'prefs',label:'ترجیحات',type:'text',ph:''}]},
+               {name:'movie',     label:'پیشنهاد فیلم',  icon:'🎬',color:'#ef4444',desc:'فیلم مناسب',     params:[{key:'genre',label:'ژانر',type:'text',ph:'اکشن/درام/کمدی'},{key:'lang',label:'زبان',type:'text',ph:'فارسی/انگلیسی'}]},
+               {name:'learning',  label:'مسیر یادگیری',  icon:'📚',color:'#a78bfa',desc:'پلن یادگیری',    params:[{key:'topic',label:'موضوع',type:'text',ph:'مثال: یادگیری ماشین'}]},
+              ],
+  knowledge:  [{name:'search',    label:'جستجوی دانش',   icon:'🔎',color:'#a78bfa',desc:'جستجو در دانش',  params:[{key:'q',label:'سوال',type:'text',ph:''}]},
+               {name:'connect',   label:'ارتباط ایده‌ها', icon:'🕸️',color:'#38bdf8',desc:'پیوند مفاهیم',  params:[{key:'topic',label:'موضوع',type:'text',ph:''}]},
+              ],
+  coaching:   [{name:'plan',      label:'برنامه عادت',    icon:'📋',color:'#22c55e',desc:'برنامه عادت',    params:[{key:'goal',label:'هدف',type:'text',ph:'مثال: ورزش روزانه'}]},
+               {name:'progress',  label:'بررسی پیشرفت',  icon:'📈',color:'#f59e0b',desc:'تحلیل پیشرفت',  params:[{key:'habit',label:'عادت',type:'text',ph:''},{key:'period',label:'دوره',type:'text',ph:'مثال: ۳۰ روز'}]},
+               {name:'motivate',  label:'انگیزه',         icon:'🔥',color:'#ef4444',desc:'جمله انگیزشی',   params:[]},
+              ],
+  monitor:    [{name:'report',    label:'گزارش وضعیت',    icon:'📊',color:'#22c55e',desc:'گزارش فعلی',     params:[]},
+               {name:'alert',     label:'هشدار',          icon:'🚨',color:'#ef4444',desc:'تنظیم هشدار',   params:[{key:'metric',label:'شاخص',type:'text',ph:''},{key:'threshold',label:'آستانه',type:'text',ph:''}]},
+               {name:'trend',     label:'روند',           icon:'📈',color:'#38bdf8',desc:'تحلیل روند',     params:[{key:'period',label:'بازه زمانی',type:'text',ph:'مثال: ۷ روز گذشته'}]},
+              ],
+  health:     [{name:'analyze',   label:'تحلیل سلامتی',  icon:'❤️',color:'#ef4444',desc:'بررسی داده',    params:[{key:'data',label:'داده سلامتی',type:'text',ph:'مثال: قند خون ۱۲۰'}]},
+               {name:'advice',    label:'توصیه سلامتی',  icon:'💊',color:'#22c55e',desc:'پیشنهاد سلامتی',params:[{key:'condition',label:'وضعیت',type:'text',ph:''}]},
+              ],
+  advanced:   [{name:'run',       label:'اجرا',           icon:'▶️',color:'#6c63ff',desc:'اجرای وظیفه',   params:[{key:'task',label:'وظیفه',type:'text',ph:'توضیح دقیق چه کاری انجام شود'}]},
+               {name:'analyze',   label:'تحلیل عمیق',    icon:'🔬',color:'#38bdf8',desc:'تحلیل دقیق',    params:[{key:'topic',label:'موضوع',type:'text',ph:''}]},
+               {name:'critique',  label:'نقد و بررسی',   icon:'🔍',color:'#a78bfa',desc:'بررسی انتقادی', params:[{key:'content',label:'محتوا',type:'text',ph:''}]},
+               {name:'plan',      label:'برنامه‌ریزی',   icon:'🗺️',color:'#22c55e',desc:'برنامه گام‌به‌گام',params:[{key:'goal',label:'هدف نهایی',type:'text',ph:''}]},
+              ],
+};
+
+/* ═══════════════════════════════════════
+   STATE
+═══════════════════════════════════════ */
+let currentAgent = null;
+let pendingTask  = null;
+let caps = [];
+let selectedTpl  = null;
+
+/* ═══════════════════════════════════════
+   INIT
+═══════════════════════════════════════ */
+checkHealth();
+loadList();
+renderTplList('');
+setInterval(checkHealth, 30000);
+
+/* ═══════════════════════════════════════
+   HEALTH
+═══════════════════════════════════════ */
+async function checkHealth() {
+  try {
+    const d = await getJ('/api/health');
+    document.getElementById('hdot').className='dot on';
+    const m = (d.models?.[0]||'').split('/').pop().replace(':free','');
+    document.getElementById('htext').textContent=`آنلاین · ${m}`;
+  } catch { document.getElementById('hdot').className='dot off'; document.getElementById('htext').textContent='آفلاین'; }
+}
+
+/* ═══════════════════════════════════════
+   TABS
+═══════════════════════════════════════ */
+function stab(n) {
+  document.querySelectorAll('.stab').forEach((b,i)=>b.className='stab'+((['new','list'][i]===n)?' active':''));
+  document.querySelectorAll('.spane').forEach(p=>p.className='spane');
+  document.getElementById(`sp-${n}`).className='spane active';
+  if(n==='list') loadList();
+}
+
+/* ═══════════════════════════════════════
+   TEMPLATE LIST
+═══════════════════════════════════════ */
+function renderTplList(q) {
+  const container = document.getElementById('tpl-list');
+  const ql = q.toLowerCase();
+  let html = '';
+  CATEGORIES.forEach(cat => {
+    const filtered = cat.agents.filter(a =>
+      !ql || a.name.toLowerCase().includes(ql) || a.desc.includes(ql) || cat.cat.includes(ql)
+    );
+    if (!filtered.length) return;
+    html += `<div class="cat-block">
+      <div class="cat-title">${cat.icon} ${cat.cat}</div>
+      <div class="tpl-grid">`;
+    filtered.forEach(a => {
+      html += `<div class="tpl-card${selectedTpl?.id===a.id?' sel':''}" id="tpl-${a.id}" onclick="selectTpl('${a.id}')">
+        <span class="tpl-icon">${a.icon}</span>
+        <div class="tpl-info">
+          <div class="tpl-name">${a.name}</div>
+          <div class="tpl-sub">${a.desc}</div>
+        </div>
+      </div>`;
+    });
+    html += `</div></div>`;
+  });
+  if (!html) html = '<p style="color:var(--t2);font-size:.8rem;text-align:center;padding:1rem">نتیجه‌ای یافت نشد</p>';
+  container.innerHTML = html;
+}
+function filterTpl(q) { renderTplList(q); }
+
+function selectTpl(id) {
+  const tpl = CATEGORIES.flatMap(c=>c.agents).find(a=>a.id===id);
+  if (!tpl) return;
+  selectedTpl = tpl;
+  renderTplList(document.getElementById('tpl-q').value);
+
+  // fill form
+  document.getElementById('form-wrap').style.display='flex';
+  document.getElementById('form-tpl-icon').textContent = tpl.icon;
+  document.getElementById('form-tpl-name').textContent = tpl.name;
+  document.getElementById('f-name').value  = tpl.name;
+  document.getElementById('f-desc').value  = tpl.desc;
+
+  // set caps
+  caps = [...tpl.caps];
+  renderCaps();
+
+  // scroll to form
+  document.getElementById('form-wrap').scrollIntoView({behavior:'smooth'});
+}
+function clearForm() {
+  selectedTpl = null;
+  document.getElementById('form-wrap').style.display='none';
+  renderTplList(document.getElementById('tpl-q').value);
+}
+
+/* ═══════════════════════════════════════
+   CHIPS
+═══════════════════════════════════════ */
+function addCap() {
+  const el=document.getElementById('f-cap'); const v=el.value.trim(); if(!v)return;
+  caps.push(v); renderCaps(); el.value='';
+}
+function renderCaps() {
+  document.getElementById('f-caps').innerHTML=caps.map((c,i)=>`
+    <span class="chip">${c}<button onclick="caps.splice(${i},1);renderCaps()">×</button></span>`).join('');
+}
+
+/* ═══════════════════════════════════════
+   CREATE AGENT
+═══════════════════════════════════════ */
+async function createAgent() {
+  const name=g('f-name'),desc=g('f-desc');
+  const msg=document.getElementById('form-msg');
+  if(!name||!desc){
+    dbg('❌ نام یا توضیحات خالی است','err');
+    msg.innerHTML='<div class="alert alert-err">نام و توضیحات الزامی است</div>';return;
+  }
+  dbgStart(`ساخت ایجنت: ${name}`);
+  try {
+    const d = await postJ('/api/agents',{
+      businessName:name,
+      businessType: selectedTpl?.type || 'other',
+      description:desc,
+      language:g('f-lang'), tone:g('f-tone'),
+      capabilities:caps,
+      contactInfo:{phone:g('f-phone'),email:g('f-email'),address:g('f-addr')},
+      customInstructions:g('f-inst'),
+      agentTemplate: selectedTpl?.id
+    });
+    dbgEnd(`ایجنت ساخته شد — id: ${d.agent.id.slice(0,16)}...`, true);
+    msg.innerHTML='<div class="alert alert-ok">✓ ایجنت ساخته شد</div>';
+    caps=[]; renderCaps();
+    clearForm();
+    openAgent(d.agent);
+    stab('list');
+  } catch(e){
+    dbg(`✗ خطا در ساخت: ${e.message}`,'err');
+    msg.innerHTML=`<div class="alert alert-err">${e.message}</div>`;
+  }
+}
+
+/* ═══════════════════════════════════════
+   LIST
+═══════════════════════════════════════ */
+async function loadList() {
+  const el=document.getElementById('agents-list');
+  try {
+    const d=await getJ('/api/agents');
+    const list=Object.values(d.agents||{});
+    if(!list.length){el.innerHTML='<p style="color:var(--t2);font-size:.8rem;text-align:center">هنوز ایجنتی ساخته نشده</p>';return;}
+    el.innerHTML=list.map(a=>`
+      <div class="agent-card${currentAgent?.id===a.id?' sel':''}" onclick='openAgent(${JSON.stringify(a)})'>
+        <div class="ac-h"><span class="ac-name">${a.businessName}</span><span class="ac-type">${a.businessType}</span></div>
+        <div class="ac-desc">${a.description}</div>
+        <div class="ac-id">${a.id}</div>
+      </div>`).join('');
+  } catch(e){el.innerHTML=`<div class="alert alert-err">${e.message}</div>`;}
+}
+
+/* ═══════════════════════════════════════
+   OPEN AGENT
+═══════════════════════════════════════ */
+function openAgent(agent) {
+  currentAgent=agent;
+  document.getElementById('empty-state').style.display='none';
+  const ws=document.getElementById('ws'); ws.style.display='flex';
+  document.getElementById('ws-av').textContent=agent.businessName[0];
+  document.getElementById('ws-name').textContent=agent.businessName;
+  document.getElementById('ws-meta').textContent=`${agent.businessType} · ${agent.language==='fa'?'فارسی':'English'}`;
+  renderWS(agent);
+  loadList();
+}
+
+function renderWS(agent) {
+  const body=document.getElementById('ws-body');
+  body.innerHTML='';
+
+  // get task set for this agent type
+  const tasks = TASK_MAP[agent.businessType] || TASK_MAP.advanced;
+
+  // render primary tasks
+  body.appendChild(makeGrid('وظایف اصلی', tasks));
+
+  // dynamic caps
+  const dynTasks=(agent.capabilities||[]).map(c=>({
+    name:'cap_'+c.replace(/\s+/g,'_'), label:c,
+    icon:'✨', color:'#a78bfa', desc:c, params:[]
+  }));
+  if(dynTasks.length) body.appendChild(makeGrid('قابلیت‌های اختصاصی', dynTasks));
+
+  const ra=document.createElement('div'); ra.id='result-area'; body.appendChild(ra);
+}
+
+function makeGrid(title, tasks) {
+  const w=document.createElement('div');
+  w.innerHTML=`<div class="sec-title">${title}</div>`;
+  const g=document.createElement('div'); g.className='task-grid';
+  tasks.forEach(t=>{
+    const c=document.createElement('div');
+    c.className='task-card'; c.id=`tc-${t.name}`;
+    c.style.setProperty('--tc', t.color||'var(--accent)');
+    c.innerHTML=`<div class="t-spin"></div><div class="t-ico">${t.icon||'⚡'}</div><div class="t-lbl">${t.label}</div><div class="t-dsc">${t.desc||''}</div>`;
+    c.onclick=()=>handleClick(t);
+    g.appendChild(c);
+  });
+  w.appendChild(g); return w;
+}
+
+/* ═══════════════════════════════════════
+   TASK INTERACTION
+═══════════════════════════════════════ */
+function handleClick(task) {
+  if(!currentAgent) { dbg('❌ هیچ ایجنتی انتخاب نشده','err'); return; }
+  dbg(`کلیک روی: ${task.icon} ${task.label}`);
+  if(task.params&&task.params.length) {
+    dbg(`نیاز به ${task.params.length} پارامتر → باز کردن مودال`,'warn');
+    openModal(task);
+  } else {
+    dbg('بدون پارامتر → ارسال مستقیم','warn');
+    runTask(task,{});
+  }
+}
+function openModal(task) {
+  pendingTask=task;
+  document.getElementById('pm-ico').textContent=task.icon;
+  document.getElementById('pm-ttl').textContent=task.label;
+  document.getElementById('pm-fields').innerHTML=task.params.map(p=>`
+    <div class="fg"><label>${p.label}</label>
+    <input id="pm-${p.key}" type="${p.type||'text'}" placeholder="${p.ph||''}" /></div>`).join('');
+  document.getElementById('pm').classList.add('open');
+  setTimeout(()=>{const f=document.querySelector('#pm-fields input');if(f)f.focus();},50);
+}
+function closeModal(){document.getElementById('pm').classList.remove('open');pendingTask=null;}
+function submitTask(){
+  if(!pendingTask)return;
+  const task = pendingTask;          // ← ذخیره قبل از closeModal که null می‌کنه
+  const params={};
+  task.params.forEach(p=>{params[p.label]=document.getElementById(`pm-${p.key}`).value.trim();});
+  const filled = Object.values(params).filter(Boolean).length;
+  dbg(`پارامترها تکمیل شد: ${filled}/${task.params.length} فیلد پر`,'warn');
+  closeModal();
+  runTask(task, params);
+}
+
+async function runTask(task,params){
+  dbgStart(`اجرای وظیفه: ${task.label}`);
+  dbg(`agent_id: ${currentAgent.id.slice(0,16)}...`);
+  dbg(`task: ${task.name} | params: ${JSON.stringify(params).slice(0,80)}`);
+
+  const card=document.getElementById(`tc-${task.name}`);
+  if(card) card.classList.add('run');
+  document.getElementById(`res-${task.name}`)?.remove();
+
+  try {
+    dbg('① ارسال درخواست به سرور (POST /api/agents/:id/task)','phase');
+    const d=await postJ(`/api/agents/${currentAgent.id}/task`,{
+      taskName:task.name, taskLabel:task.label, params,
+      sessionId:`${currentAgent.id}-${task.name}`
+    });
+    dbg(`② سرور جواب داد — model: ${(d.model||'').split('/').pop().replace(':free','')}`, 'model');
+    dbg(`③ طول پاسخ: ${(d.result||'').length} کاراکتر`);
+    dbgEnd(`${task.label}`, true);
+    showResult(task,d.result,d.model,params);
+  } catch(e){
+    dbg(`✗ خطا: ${e.message}`,'err');
+    dbgEnd(`${task.label}`, false);
+    showResult(task,'⚠️ خطا: '+e.message,null,params);
+  } finally {
+    if(card) card.classList.remove('run');
+  }
+}
+
+function showResult(task,text,model,params){
+  const area=document.getElementById('result-area');
+  const panel=document.createElement('div');
+  panel.className='result-panel'; panel.id=`res-${task.name}`;
+  const ps=Object.entries(params).filter(([,v])=>v).map(([k,v])=>`${k}: ${v}`).join(' · ');
+  panel.innerHTML=`
+    <div class="rp-head">
+      <span class="rp-ico">${task.icon||'⚡'}</span>
+      <span class="rp-ttl">${task.label}${ps?` — ${ps}`:''}</span>
+      <span class="rp-mdl">${(model||'').split('/').pop().replace(':free','')}</span>
+      <button class="rp-x" onclick="this.closest('.result-panel').remove()">✕</button>
+    </div>
+    <div class="rp-body">${escHtml(text)}</div>`;
+  area.prepend(panel);
+  panel.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+async function deleteAgent(){
+  if(!currentAgent)return;
+  if(!confirm(`حذف ایجنت "${currentAgent.businessName}"؟`))return;
+  await fetch(`/api/agents/${currentAgent.id}`,{method:'DELETE'});
+  currentAgent=null;
+  document.getElementById('ws').style.display='none';
+  document.getElementById('empty-state').style.display='flex';
+  loadList();
+}
+
+/* ═══════════════════════════════════════
+   UTILS
+═══════════════════════════════════════ */
+function g(id){return document.getElementById(id).value.trim();}
+function escHtml(t){return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');}
+async function getJ(u){
+  const r=await fetch(u);
+  if(!r.ok){const t=await r.text();dbg(`HTTP ${r.status} — ${u}`,'err');throw new Error(t);}
+  return r.json();
+}
+async function postJ(u,b){
+  dbg(`fetch POST ${u}`);
+  let r, d;
+  try {
+    r = await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+  } catch(netErr){
+    dbg(`شبکه قطع است: ${netErr.message}`,'err');
+    throw netErr;
+  }
+  dbg(`HTTP ${r.status} ← سرور جواب داد`);
+  try { d = await r.json(); } catch(je){ dbg('JSON parse error','err'); throw new Error('پاسخ نامعتبر از سرور'); }
+  if(!r.ok || (!d.success && d.result===undefined)){
+    dbg(`خطای منطقی: ${d.error||'unknown'}`,'err');
+    throw new Error(d.error||'خطا');
+  }
+  return d;
+}
+</script>
+</body>
+</html>
